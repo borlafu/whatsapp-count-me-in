@@ -1,7 +1,7 @@
 import {
   makeWASocket,
   useMultiFileAuthState,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   jidNormalizedUser,
   type AuthenticationState,
   type WAMessage,
@@ -71,7 +71,11 @@ class WhatsAppBot {
   }
 
   private async createSocket(auth: AuthenticationState): Promise<WASocket> {
-    const { version } = await fetchLatestBaileysVersion();
+    // WhatsApp rejects outdated clients with 405, and the version pinned in
+    // Baileys' repo lags behind, so ask web.whatsapp.com for the live one.
+    // Never throws: falls back to the bundled version on failure.
+    const { version, isLatest, error } = await fetchLatestWaWebVersion();
+    if (!isLatest) console.error('Could not fetch the live WhatsApp Web version; using the bundled one:', error);
     return makeWASocket({
       version,
       logger: pino({ level: 'silent' }),
