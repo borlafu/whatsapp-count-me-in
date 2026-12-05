@@ -21,8 +21,8 @@ importers:
         specifier: ^1.13.17
         version: 1.13.17
       nodemailer:
-        specifier: ^10.6.2
-        version: 10.6.2
+        specifier: ^10.6.3
+        version: 10.6.3
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -1036,8 +1036,8 @@ packages:
     resolution: {integrity: sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg==}
     engines: {node: ^18 || ^20 || >= 21}
 
-  nodemailer@10.6.2:
-    resolution: {integrity: sha512-YZFYjE+wUnu1/lCmB/maoHrU2S1WEsHX+1+91CBX4YCEuvr+Gh/ZJ0GWlaaUJ0iMfzKwYEBXfOK4YO5QLEbRMw==}
+  nodemailer@10.6.3:
+    resolution: {integrity: sha512-Dv3Q5hYfKOhVzrs6NeJDJm29wurE9pgoVLu7u/o7yvyRQxh1TFTVMPmBtgAZA7SS3SP2nC3RcwMf7vgxlyc21g==}
     engines: {node: '>=20.0.0'}
 
   obug@3.0.0:
@@ -2073,7 +2073,7 @@ snapshots:
 
   node-addon-api@8.9.2: {}
 
-  nodemailer@10.6.2: {}
+  nodemailer@10.6.3: {}
 
   obug@3.0.0: {}
 
