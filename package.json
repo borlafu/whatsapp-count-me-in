@@ -20,7 +20,7 @@
     "@whiskeysockets/baileys": "7.0.0",
     "better-sqlite3": "^13.2.0",
     "libphonenumber-js": "^1.13.17",
-    "nodemailer": "^10.6.2",
+    "nodemailer": "^10.6.3",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
     "sharp": "^0.35.6"
