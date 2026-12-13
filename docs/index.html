@@ -11,7 +11,21 @@
   <meta property="og:description" content="A super-lightweight WhatsApp bot for managing event sign-ups and waitlists in groups.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://borlafu.github.io/whatsapp-count-me-in/">
+  <meta property="og:image" content="https://borlafu.github.io/whatsapp-count-me-in/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="WhatsApp Count Me In: event sign-ups for WhatsApp groups, without the chaos">
+  <meta property="og:site_name" content="WhatsApp Count Me In">
+  <meta property="og:locale" content="en_GB">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="WhatsApp Count Me In">
+  <meta name="twitter:description" content="A super-lightweight WhatsApp bot for managing event sign-ups and waitlists in groups.">
+  <meta name="twitter:image" content="https://borlafu.github.io/whatsapp-count-me-in/og.png">
   <link rel="canonical" href="https://borlafu.github.io/whatsapp-count-me-in/">
+  <link rel="alternate" hreflang="en" href="https://borlafu.github.io/whatsapp-count-me-in/">
+  <link rel="alternate" hreflang="es" href="https://borlafu.github.io/whatsapp-count-me-in/es/">
+  <link rel="alternate" hreflang="x-default" href="https://borlafu.github.io/whatsapp-count-me-in/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314917f'/%3E%3Cpath d='M9 17l5 5 9-11' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
@@ -69,7 +83,7 @@
       --color-bg-terminal: oklch(0.1 0.008 260);
       --color-text-primary: oklch(0.93 0.005 260);
       --color-text-secondary: oklch(0.68 0.01 260);
-      --color-text-muted: oklch(0.52 0.01 260);
+      --color-text-muted: oklch(0.66 0.01 260);
       --color-accent: oklch(0.72 0.14 180);
       --color-accent-hover: oklch(0.78 0.14 180);
       --color-accent-subtle: oklch(0.72 0.14 180 / 0.12);
@@ -855,7 +869,7 @@
         <a href="#demo" class="nav-link hide-mobile">Demo</a>
         <a href="#quickstart" class="nav-link hide-mobile">Get Started</a>
 
-        <div class="lang-switcher hide-mobile">
+        <div class="lang-switcher">
           <span class="nav-link active">En</span>
           <span class="nav-link-divider">/</span>
           <a href="es/index.html" class="nav-link">Es</a>
@@ -984,7 +998,7 @@
             </div>
             <h3 class="feature-title">Admin-gated controls</h3>
             <p class="feature-desc">
-              Only group admins can create, cancel, resize, or rename events, and remove anyone by index. Members can join, leave, invite guests, and remove their own guests.
+              Only group admins can create, reschedule, repeat, cancel, resize, rename, or conclude events, change the language, and remove anyone by index. Members can join, leave, invite guests, and remove their own guests.
             </p>
           </article>
         </div>
@@ -1015,7 +1029,7 @@
             </div>
             <h3 class="feature-title">Lightweight engine</h3>
             <p class="feature-desc">
-              Built on Baileys (no Chromium, no Puppeteer) with SQLite via better-sqlite3. Runs comfortably on a 1 GB VPS. Ships as a single Docker image under 200 MB.
+              Built on Baileys (no Chromium, no Puppeteer) with SQLite via better-sqlite3. Runs comfortably on a 1 GB VPS. Ships as a single Docker image of about 90 MB.
             </p>
           </article>
         </div>
@@ -1035,7 +1049,7 @@
             </div>
             <h3 class="feature-title">Schedule with countdown</h3>
             <p class="feature-desc">
-              Set a date, time, and timezone when creating an event. The <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!status</code> output shows a live countdown. Reschedule anytime with <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!reschedule</code>. Events auto-cancel when time is up.
+              Set a date, time, and timezone when creating an event. The <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!status</code> output shows a live countdown. Reschedule anytime with <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!reschedule</code>. The bot refuses dates in the past, and a timed event concludes itself when its time arrives.
             </p>
           </article>
 
@@ -1066,7 +1080,46 @@
             </div>
             <h3 class="feature-title">Multilingual & reminders</h3>
             <p class="feature-desc">
-              Switch language per group with <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!lang es</code> — full English and Spanish support. Enable daily reminders at 9 AM showing spots remaining and countdown.
+              Switch language per group with <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!lang es</code> — full English and Spanish support, including Spanish commands like <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!unirse</code> and <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!salir</code>. Enable daily reminders at 09:00 UTC showing spots remaining and countdown.
+            </p>
+          </article>
+        </div>
+
+        <!-- Recurring events, cheers, forgiving commands -->
+        <div class="features-triple">
+          <article class="feature-card fade-in">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">Recurring events</h3>
+            <p class="feature-desc">
+              Same game every week? <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!repeat</code> recreates the last event one week later — or <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!repeat 2w</code>, <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!repeat 3d</code> — with the same slots, start time and auto-close, even across daylight-saving changes.
+            </p>
+          </article>
+
+          <article class="feature-card fade-in">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">Cheers that keep people coming</h3>
+            <p class="feature-desc">
+              The bot welcomes first-timers, celebrates streaks (3, 5, then every 10th event), says welcome back after a long break, and warns before someone with a streak withdraws. Cancelled events never count.
+            </p>
+          </article>
+
+          <article class="feature-card fade-in">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">Commands that forgive</h3>
+            <p class="feature-desc">
+              Write <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!join</code>, <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">! join</code>, @mention the bot, or reply to any of its messages with just <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">join</code>. A typo like <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!salirr</code> gets a “did you mean…?”, and chatter that is not a command stays ignored.
             </p>
           </article>
         </div>
@@ -1122,17 +1175,33 @@
           <div class="chat-body">
             <div class="chat-bubble chat-bubble--user fade-in">
               <div class="chat-bubble-sender">You</div>
-              <code>!create "Friday Soccer" 10 2026-04-18 19:00 Europe/Madrid --close-and-group 1h</code>
+              <code>!create "Friday Soccer" 10 2027-01-15 19:00 Europe/Madrid --close-and-group 1h</code>
               <div class="chat-bubble-time">09:15</div>
             </div>
             <div class="chat-bubble chat-bubble--bot fade-in">
               <div class="chat-bubble-sender">Count Me In</div>
-              ✅ Event "Friday Soccer" created!<br>Slots: 10<br>📅 Friday 18 April · 19:00<br>Use !join to sign up.
+              ✅ Event "Friday Soccer" created!<br>Slots: 10<br>📅 Friday 15 January · 19:00<br>Use !join to sign up.
               <div class="chat-bubble-time">09:15</div>
             </div>
             <div class="chat-bubble chat-bubble--user fade-in">
               <div class="chat-bubble-sender">Carlos</div>
               <code>!join</code>
+              <div class="chat-bubble-time">09:22</div>
+            </div>
+            <div class="chat-bubble chat-bubble--bot fade-in">
+              <div class="chat-bubble-sender">Count Me In</div>
+              <pre>📊 *Friday Soccer*
+Slots: 1/10
+📅 Friday 15 January · 19:00
+⏱ In 4d 9h
+
+✅ *Participants:*
+1. Carlos</pre>
+              <div class="chat-bubble-time">09:22</div>
+            </div>
+            <div class="chat-bubble chat-bubble--bot fade-in">
+              <div class="chat-bubble-sender">Count Me In</div>
+              🎉 We have a new arrival! Welcome, @Carlos!
               <div class="chat-bubble-time">09:22</div>
             </div>
             <div class="chat-bubble chat-bubble--user fade-in">
@@ -1143,34 +1212,28 @@
             <div class="chat-bubble chat-bubble--bot fade-in">
               <div class="chat-bubble-sender">Count Me In</div>
               <pre>📊 *Friday Soccer*
-Slots: 3/10
-📅 Friday 18 April · 19:00
+Slots: 2/10
+📅 Friday 15 January · 19:00
 ⏱ In 4d 9h
 
 ✅ *Participants:*
-1. You
-2. Carlos
-3. Alex (María's guest)</pre>
+1. Carlos
+2. Alex (María's guest)</pre>
               <div class="chat-bubble-time">09:30</div>
             </div>
             <div class="chat-bubble chat-bubble--bot fade-in">
               <div class="chat-bubble-sender">Count Me In</div>
-              🔒 Registrations for "Friday Soccer" are now closed. Here are the groups:<br><br>
-              <pre>Random Groups (of 5):
+              🔒 Registrations for "Friday Soccer" are now closed. Here are the groups:<br><br><pre>Random Groups (of 4):
 
 Group 1:
-- María
-- Carlos
 - Lucía
-- You
-- Pedro
+- Carlos
+- Alex (María's guest)
 
 Group 2:
-- Alex (María's guest)
-- Andrés
-- Sofía
-- David
-- Pablo</pre>
+- María
+- Pedro
+- You</pre>
               <div class="chat-bubble-time">18:00</div>
             </div>
           </div>
@@ -1208,7 +1271,7 @@ Group 2:
         </div>
 
         <p class="terminal-note fade-in">
-          <strong>Next step:</strong> after running, a QR code will appear in your terminal. Scan it from WhatsApp via <strong>Settings &rarr; Linked Devices &rarr; Link a Device</strong> to connect the bot to your account.
+          <strong>Next step:</strong> after running, a QR code will appear in your terminal. Scan it from WhatsApp via <strong>Settings &rarr; Linked Devices &rarr; Link a Device</strong> to connect the bot to your account. Prefer a code? Put <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">WA_PHONE_NUMBER=34600111222</code> in a <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">.env</code> file, add <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">--env-file .env</code> to the command, and type the 8-character pairing code instead. Then add the number to a group and send <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!help</code>.
         </p>
       </div>
     </section>

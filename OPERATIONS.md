@@ -1,0 +1,50 @@
+# Operations
+
+Runbook for deploying and maintaining the bot. For installation and day-to-day usage see the
+[README](README.md).
+
+## Node version pin
+
+`.nvmrc` pins an exact patch rather than the bare major, because an unpinned `nvm install` during a
+deploy would roll production onto whichever 26.x shipped that week. Node 26 is Active LTS
+("Lithium") since 2026-10-28. Dependabot ignores Node minor/patch bumps, so bump the pin by hand,
+together with both `FROM node:` lines in the `Dockerfile` (CI checks they match).
+
+## Native via PM2
+
+1. Build the app (`pnpm run build`).
+2. Install PM2 globally, at the version the deploy workflow pins in `PM2_VERSION`
+   (`.github/workflows/deploy.yml`):
+
+   ```bash
+   npm install -g pm2@<PM2_VERSION from deploy.yml>
+   ```
+
+3. Optional: create `.env` next to `ecosystem.config.cjs` so alerts survive deploys (it is
+   gitignored, so `git reset --hard` during deployment leaves it untouched).
+4. Start under PM2 (memory is capped by `max_memory_restart` in `ecosystem.config.cjs`):
+
+   ```bash
+   pm2 start ecosystem.config.cjs
+   ```
+
+5. Follow the logs to scan the QR code or read the pairing code:
+
+   ```bash
+   pm2 logs whatsapp-count-me-in
+   ```
+
+### After a Node version bump (any `.nvmrc` change)
+
+PM2 needs four extra steps, because nvm installs each exact version into its own prefix: reinstall
+the global binary (`npm install -g pm2@<PM2_VERSION from deploy.yml>`), respawn the daemon on the
+new runtime (`pm2 update`, then `pm2 save`), and regenerate the boot unit (`pm2 startup`) since it
+hardcodes the path of the Node binary that created it. The deploy workflow handles the first two
+on its own. It can only regenerate the boot unit where passwordless sudo is available, so when
+that is missing it logs an `ACTION REQUIRED` line instead of failing: check the deploy log and
+re-run `pm2 startup` by hand, otherwise the next reboot starts PM2 from the old Node path.
+
+## Before upgrading anything that touches the WhatsApp session
+
+Back up the `.auth_info_baileys/` folder first (it holds the linked device's keys). Restoring it
+together with the previous image is the reliable rollback.

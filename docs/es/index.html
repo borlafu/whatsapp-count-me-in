@@ -11,7 +11,21 @@
   <meta property="og:description" content="Un bot de WhatsApp superligero para gestionar registros de eventos y listas de espera en grupos.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://borlafu.github.io/whatsapp-count-me-in/es/">
+  <meta property="og:image" content="https://borlafu.github.io/whatsapp-count-me-in/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="WhatsApp Count Me In: registro de eventos para grupos de WhatsApp, sin caos">
+  <meta property="og:site_name" content="WhatsApp Count Me In">
+  <meta property="og:locale" content="es_ES">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="WhatsApp Count Me In">
+  <meta name="twitter:description" content="Un bot de WhatsApp superligero para gestionar registros de eventos y listas de espera en grupos.">
+  <meta name="twitter:image" content="https://borlafu.github.io/whatsapp-count-me-in/og.png">
   <link rel="canonical" href="https://borlafu.github.io/whatsapp-count-me-in/es/">
+  <link rel="alternate" hreflang="en" href="https://borlafu.github.io/whatsapp-count-me-in/">
+  <link rel="alternate" hreflang="es" href="https://borlafu.github.io/whatsapp-count-me-in/es/">
+  <link rel="alternate" hreflang="x-default" href="https://borlafu.github.io/whatsapp-count-me-in/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314917f'/%3E%3Cpath d='M9 17l5 5 9-11' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
@@ -69,7 +83,7 @@
       --color-bg-terminal: oklch(0.1 0.008 260);
       --color-text-primary: oklch(0.93 0.005 260);
       --color-text-secondary: oklch(0.68 0.01 260);
-      --color-text-muted: oklch(0.52 0.01 260);
+      --color-text-muted: oklch(0.66 0.01 260);
       --color-accent: oklch(0.72 0.14 180);
       --color-accent-hover: oklch(0.78 0.14 180);
       --color-accent-subtle: oklch(0.72 0.14 180 / 0.12);
@@ -855,7 +869,7 @@
         <a href="#demo" class="nav-link hide-mobile">Demo</a>
         <a href="#quickstart" class="nav-link hide-mobile">Empezar</a>
 
-        <div class="lang-switcher hide-mobile">
+        <div class="lang-switcher">
           <a href="../index.html" class="nav-link">En</a>
           <span class="nav-link-divider">/</span>
           <span class="nav-link active">Es</span>
@@ -984,7 +998,7 @@
             </div>
             <h3 class="feature-title">Controles de administrador</h3>
             <p class="feature-desc">
-              Solo los administradores del grupo pueden crear, cancelar, redimensionar o renombrar eventos, y eliminar a cualquier persona por índice. Los miembros pueden unirse, salir, invitar invitados y eliminar a sus propios invitados.
+              Solo los administradores del grupo pueden crear, reprogramar, repetir, cancelar, redimensionar, renombrar o concluir eventos, cambiar el idioma y eliminar a cualquier persona por índice. Los miembros pueden unirse, salir, invitar invitados y eliminar a sus propios invitados.
             </p>
           </article>
         </div>
@@ -1015,7 +1029,7 @@
             </div>
             <h3 class="feature-title">Motor ligero</h3>
             <p class="feature-desc">
-              Construido sobre Baileys (sin Chromium, sin Puppeteer) con SQLite a través de better-sqlite3. Funciona cómodamente en un VPS de 1 GB. Se envía como una única imagen Docker de menos de 200 MB.
+              Construido sobre Baileys (sin Chromium, sin Puppeteer) con SQLite a través de better-sqlite3. Funciona cómodamente en un VPS de 1 GB. Se envía como una única imagen Docker de unos 90 MB.
             </p>
           </article>
         </div>
@@ -1035,7 +1049,7 @@
             </div>
             <h3 class="feature-title">Programa con cuenta atrás</h3>
             <p class="feature-desc">
-              Establece fecha, hora y zona horaria al crear un evento. La salida de <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!estado</code> muestra una cuenta atrás en vivo. Reprograma en cualquier momento con <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!reprogramar</code>. Los eventos se cancelan automáticamente al llegar la hora.
+              Establece fecha, hora y zona horaria al crear un evento. La salida de <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!estado</code> muestra una cuenta atrás en vivo. Reprograma en cualquier momento con <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!reprogramar</code>. El bot rechaza fechas pasadas, y un evento con fecha se concluye solo al llegar la hora.
             </p>
           </article>
 
@@ -1066,7 +1080,46 @@
             </div>
             <h3 class="feature-title">Multilingüe y recordatorios</h3>
             <p class="feature-desc">
-              Cambia el idioma por grupo con <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!idioma es</code> — soporte completo en Inglés y Español. Activa recordatorios diarios a las 9 AM mostrando plazas disponibles y cuenta atrás.
+              Cambia el idioma por grupo con <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!idioma es</code> — soporte completo en Inglés y Español, también para los comandos (<code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!unirse</code>, <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!salir</code>…). Activa recordatorios diarios a las 09:00 UTC mostrando plazas disponibles y cuenta atrás.
+            </p>
+          </article>
+        </div>
+
+        <!-- Recurring events, cheers, forgiving commands -->
+        <div class="features-triple">
+          <article class="feature-card fade-in">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">Eventos recurrentes</h3>
+            <p class="feature-desc">
+              ¿El mismo partido cada semana? <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!repetir</code> recrea el último evento una semana después — o <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!repetir 2w</code>, <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!repetir 3d</code> — con las mismas plazas, hora y cierre automático, incluso al cambiar el horario de verano.
+            </p>
+          </article>
+
+          <article class="feature-card fade-in">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">Ánimos que hacen volver</h3>
+            <p class="feature-desc">
+              El bot da la bienvenida a quien llega por primera vez, celebra las rachas (3, 5 y luego cada 10 eventos), saluda a quien vuelve tras una larga pausa y avisa antes de que alguien con racha se retire. Los eventos cancelados nunca cuentan.
+            </p>
+          </article>
+
+          <article class="feature-card fade-in">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">Comandos que perdonan</h3>
+            <p class="feature-desc">
+              Escribe <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!unirse</code>, <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">! unirse</code>, menciona al bot o responde a cualquiera de sus mensajes solo con <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">unirse</code>. Un error como <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!salirr</code> recibe un «¿quisiste decir…?», y la charla que no es un comando se ignora.
             </p>
           </article>
         </div>
@@ -1122,17 +1175,33 @@
           <div class="chat-body">
             <div class="chat-bubble chat-bubble--user fade-in">
               <div class="chat-bubble-sender">Tú</div>
-              <code>!crear "Fútbol Viernes" 10 2026-04-18 19:00 Europe/Madrid --close-and-group 1h</code>
+              <code>!crear "Fútbol Viernes" 10 2027-01-15 19:00 Europe/Madrid --close-and-group 1h</code>
               <div class="chat-bubble-time">09:15</div>
             </div>
             <div class="chat-bubble chat-bubble--bot fade-in">
               <div class="chat-bubble-sender">Count Me In</div>
-              ✅ Evento "Fútbol Viernes" creado!<br>Plazas: 10<br>📅 viernes 18 de abril · 19:00<br>Usa !unirse para apuntarte.
+              ✅ Evento "Fútbol Viernes" creado!<br>Plazas: 10<br>📅 viernes, 15 de enero · 19:00<br>Usa !unirse para apuntarte.
               <div class="chat-bubble-time">09:15</div>
             </div>
             <div class="chat-bubble chat-bubble--user fade-in">
               <div class="chat-bubble-sender">Carlos</div>
               <code>!unirse</code>
+              <div class="chat-bubble-time">09:22</div>
+            </div>
+            <div class="chat-bubble chat-bubble--bot fade-in">
+              <div class="chat-bubble-sender">Count Me In</div>
+              <pre>📊 *Fútbol Viernes*
+Plazas: 1/10
+📅 viernes, 15 de enero · 19:00
+⏱ En 4d 9h
+
+✅ *Participantes:*
+1. Carlos</pre>
+              <div class="chat-bubble-time">09:22</div>
+            </div>
+            <div class="chat-bubble chat-bubble--bot fade-in">
+              <div class="chat-bubble-sender">Count Me In</div>
+              🎉 ¡Tenemos nueva incorporación! ¡Bienvenido/a @Carlos!
               <div class="chat-bubble-time">09:22</div>
             </div>
             <div class="chat-bubble chat-bubble--user fade-in">
@@ -1143,34 +1212,28 @@
             <div class="chat-bubble chat-bubble--bot fade-in">
               <div class="chat-bubble-sender">Count Me In</div>
               <pre>📊 *Fútbol Viernes*
-Plazas: 3/10
-📅 viernes 18 de abril · 19:00
+Plazas: 2/10
+📅 viernes, 15 de enero · 19:00
 ⏱ En 4d 9h
 
 ✅ *Participantes:*
-1. Tú
-2. Carlos
-3. Alex (invitado/a de María)</pre>
+1. Carlos
+2. Alex (invitado/a de María)</pre>
               <div class="chat-bubble-time">09:30</div>
             </div>
             <div class="chat-bubble chat-bubble--bot fade-in">
               <div class="chat-bubble-sender">Count Me In</div>
-              🔒 Las inscripciones para "Fútbol Viernes" están cerradas. Aquí están los grupos:<br><br>
-              <pre>Grupos Aleatorios (de 5):
+              🔒 Las inscripciones para "Fútbol Viernes" están cerradas. Aquí están los grupos:<br><br><pre>Grupos Aleatorios (de 4):
 
 Grupo 1:
-- María
-- Carlos
 - Lucía
-- Tú
-- Pedro
+- Carlos
+- Alex (invitado/a de María)
 
 Grupo 2:
-- Alex (invitado/a de María)
-- Andrés
-- Sofía
-- David
-- Pablo</pre>
+- María
+- Pedro
+- Tú</pre>
               <div class="chat-bubble-time">18:00</div>
             </div>
           </div>
@@ -1208,7 +1271,7 @@ Grupo 2:
         </div>
 
         <p class="terminal-note fade-in">
-          <strong>Siguiente paso:</strong> después de ejecutar, aparecerá un código QR en tu terminal. Escanéalo desde WhatsApp vía <strong>Ajustes &rarr; Dispositivos vinculados &rarr; Vincular un dispositivo</strong> para conectar el bot a tu cuenta.
+          <strong>Siguiente paso:</strong> después de ejecutar, aparecerá un código QR en tu terminal. Escanéalo desde WhatsApp vía <strong>Ajustes &rarr; Dispositivos vinculados &rarr; Vincular un dispositivo</strong> para conectar el bot a tu cuenta. ¿Prefieres un código? Pon <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">WA_PHONE_NUMBER=34600111222</code> en un archivo <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">.env</code>, añade <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">--env-file .env</code> al comando y escribe el código de emparejamiento de 8 caracteres. Después añade el número a un grupo y envía <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!ayuda</code>.
         </p>
       </div>
     </section>
