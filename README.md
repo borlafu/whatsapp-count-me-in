@@ -158,7 +158,7 @@ Requires Docker, or Node.js 26+ and pnpm (see [Development](#development)).
    Link a device), or set `WA_PHONE_NUMBER` and type the 8-character pairing code instead.
 4. Add the linked number to a group, make yourself admin, and send `!help`.
 
-The session is stored in `.auth_info_baileys`. Treat that folder like a password.
+The session is stored in `.auth_info_baileys/auth.db` (SQLite). Treat that folder like a password, and mount the folder rather than the single file (the database uses WAL sidecar files).
 
 ## Configuration
 
@@ -194,7 +194,7 @@ The bot classifies every disconnect and reacts accordingly:
 | Offline for more than 5 minutes | One "bot is offline" alert, and a "back online" alert once it recovers. |
 | Session replaced by another WhatsApp Web login (`Stream Errored (conflict)`) | Three spaced retries (30s / 60s / 120s), then treated as a lost session. |
 | Unexplained stream error | Retried like a network blip, and only treated as a lost session after five in a row. |
-| Logged out, forbidden, device mismatch | Deletes `.auth_info_baileys` automatically and starts a new pairing session, sending you the pairing code and QR code. |
+| Logged out, forbidden, device mismatch | Empties `.auth_info_baileys` automatically and starts a new pairing session, sending you the pairing code and QR code. |
 
 The process never exits on a connection problem, so the process manager can't restart it into the
 same broken session.
@@ -228,7 +228,7 @@ pnpm test        # vitest
 pnpm run build   # typecheck + compile to dist/
 ```
 
-Authentication data is stored in the `.auth_info_baileys` folder (gitignored). Do not run a second
+Authentication data is stored in `.auth_info_baileys/auth.db` (gitignored). Do not run a second
 copy of the bot against the same session: WhatsApp treats it as a replaced login.
 
 ## Built with

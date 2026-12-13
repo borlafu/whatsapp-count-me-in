@@ -48,3 +48,12 @@ re-run `pm2 startup` by hand, otherwise the next reboot starts PM2 from the old 
 
 Back up the `.auth_info_baileys/` folder first (it holds the linked device's keys). Restoring it
 together with the previous image is the reliable rollback.
+
+### Auth storage (`auth.db`)
+
+The session lives in `.auth_info_baileys/auth.db` (SQLite, WAL mode). Older installs used a folder of
+JSON files; the first start after upgrading migrates them into `auth.db` and moves the old files to
+`.auth_info_baileys/legacy-multifile/` (kept, never deleted). If the migration fails, the bot keeps
+running on the old files and sends an alert; it retries on the next restart. Once the bot has run
+stably for a release, `legacy-multifile/` can be deleted. Do not move its files back: the session
+advances in `auth.db`, so a stale copy can break decryption.
