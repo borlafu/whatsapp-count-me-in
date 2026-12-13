@@ -1,8 +1,11 @@
-import { rm } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
- * Deletes the Baileys auth folder so the next connection starts a fresh pairing.
+ * Empties the Baileys auth folder so the next connection starts a fresh pairing.
+ *
+ * The folder itself stays: in Docker it is usually a bind mount, and removing a
+ * mount point fails with EBUSY.
  *
  * Guarded on purpose: this is an unrecoverable delete driven by remote input
  * (a disconnect status code), so the target must be a relative-resolving path
@@ -20,5 +23,11 @@ export async function wipeAuthState(dir: string, cwd: string = process.cwd()): P
     throw new Error(`Refusing to wipe auth state outside the working directory: ${target}`);
   }
 
-  await rm(target, { recursive: true, force: true });
+  const entries = await readdir(target).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  });
+  await Promise.all(entries.map(entry => rm(path.join(target, entry), { recursive: true, force: true })));
+  // Leave the folder behind, but make sure it exists for the next load.
+  await mkdir(target, { recursive: true });
 }

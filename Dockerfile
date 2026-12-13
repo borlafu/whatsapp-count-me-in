@@ -51,5 +51,6 @@ COPY --from=builder /app/dist ./dist
 
 # The session and DB are expected to be mounted as volumes:
 #   -v /host/path/.auth_info_baileys:/app/.auth_info_baileys
+# (mount the folder, not a single file: auth.db runs in WAL mode and needs its sidecar files)
 #   -v /host/path/events.db:/app/events.db
 CMD ["node", "dist/index.js"]

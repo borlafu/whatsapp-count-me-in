@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, mkdir, writeFile, rm, access } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, access, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { wipeAuthState } from '../connection/authState.js';
@@ -24,14 +24,16 @@ describe('wipeAuthState', () => {
     }
   }
 
-  it('removes the auth folder and its contents', async () => {
+  it('empties the auth folder but keeps the folder itself (it may be a mount point)', async () => {
     const authDir = path.join(root, '.auth_info_baileys');
-    await mkdir(authDir);
-    await writeFile(path.join(authDir, 'creds.json'), '{}');
+    await mkdir(path.join(authDir, 'legacy-multifile'), { recursive: true });
+    await writeFile(path.join(authDir, 'auth.db'), 'x');
+    await writeFile(path.join(authDir, 'auth.db-wal'), 'x');
 
     await wipeAuthState('.auth_info_baileys', root);
 
-    expect(await exists(authDir)).toBe(false);
+    expect(await exists(authDir)).toBe(true);
+    expect(await readdir(authDir)).toEqual([]);
   });
 
   it('succeeds when the folder is already gone', async () => {
