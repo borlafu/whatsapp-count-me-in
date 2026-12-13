@@ -42,8 +42,10 @@ export function classifyDisconnect(error: unknown): DisconnectClass {
   if (statusCode === DisconnectReason.restartRequired) return 'restart';
   if (statusCode === DisconnectReason.connectionReplaced) return 'replaced';
   if (FATAL_CODES.has(statusCode)) return 'fatal';
-  // 500 is also Baileys' fallback for any <stream:error> it cannot classify
-  // (getErrorCodeFromStreamError), so it is not proof of a broken session.
+  // Before 7.2.0 Baileys used 500 as its fallback for any <stream:error> it
+  // could not classify, so it is not proof of a broken session. Such errors are
+  // now 408 (transient); an explicit 500 from the server stays "suspect" to be
+  // safe. Since 7.2.0 a non-"replaced" <conflict> and code 516 arrive as 401.
   if (statusCode === DisconnectReason.badSession) return 'suspect';
   if (TRANSIENT_CODES.has(statusCode)) return 'transient';
   return 'transient';
