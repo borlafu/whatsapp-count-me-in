@@ -27,8 +27,8 @@ describe('classifyDisconnect', () => {
   });
 
   it('classifies badSession as suspect, not fatal', () => {
-    // Baileys also uses 500 as its fallback for any stream error it cannot
-    // classify, so it must not wipe credentials on the first occurrence.
+    // Older Baileys used 500 as its fallback for unclassified stream errors,
+    // so it must not wipe credentials on the first occurrence.
     expect(classifyDisconnect(wsError(DisconnectReason.badSession))).toBe('suspect');
   });
 
