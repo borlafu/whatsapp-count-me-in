@@ -70,7 +70,7 @@ function isGuestId(userId: string): boolean {
 export class EventService {
   constructor(private db: DatabaseManager) { }
 
-  createEvent(chatId: string, title: string, slots: number, userId: string, eventAt?: string, timezone?: string, closeAndGroupOffsetMin?: number, now: number = Date.now()): ServiceResult {
+  createEvent(chatId: string, title: string, slots: number, userId: string, eventAt?: string, timezone?: string, now: number = Date.now()): ServiceResult {
     const locale = this.db.getLocale(chatId);
     const existing = this.db.getActiveEvent(chatId);
     if (existing) {
@@ -81,7 +81,7 @@ export class EventService {
       return { success: false, messageKey: 'eventInPast', locale };
     }
 
-    this.db.createEvent(chatId, title, slots, true, userId, eventAt, timezone, closeAndGroupOffsetMin);
+    this.db.createEvent(chatId, title, slots, true, userId, eventAt, timezone);
 
     if (eventAt && timezone) {
       const dateStr = formatEventDate(eventAt, timezone, locale);
@@ -109,15 +109,15 @@ export class EventService {
     while (isPast(eventAt, now)) {
       eventAt = addDaysLocal(eventAt, last.timezone, days);
     }
-    return this.createEvent(chatId, last.title, last.slots, userId, eventAt, last.timezone, last.close_and_group_offset_min ?? undefined, now);
+    return this.createEvent(chatId, last.title, last.slots, userId, eventAt, last.timezone, now);
   }
 
-  rescheduleEvent(chatId: string, eventAt: string, timezone: string, closeAndGroupOffsetMin?: number): ServiceResult {
+  rescheduleEvent(chatId: string, eventAt: string, timezone: string): ServiceResult {
     const locale = this.db.getLocale(chatId);
     const event = this.db.getActiveEvent(chatId);
     if (!event) return { success: false, messageKey: 'noActiveEvent', locale };
     if (isPast(eventAt)) return { success: false, messageKey: 'eventInPast', locale };
-    this.db.updateEventSchedule(event.id, eventAt, timezone, closeAndGroupOffsetMin);
+    this.db.updateEventSchedule(event.id, eventAt, timezone);
     const dateStr = formatEventDate(eventAt, timezone, locale);
     return { success: true, messageKey: 'eventRescheduled', params: [dateStr], locale };
   }

@@ -207,7 +207,7 @@ describe('CommandHandler', () => {
         ['non-numeric slots', '!create "My Party" abc'],
         ['missing slots', '!create "My Party"'],
         ['whitespace slots', '!create "My Party" " "'],
-        ['a flag in place of slots', '!create "My Party" --close-and-group'],
+        ['a removed flag in place of slots', '!create "My Party" --close-and-group'],
       ])('rejects %s without writing to the database', async (_label, body) => {
         const msg = createMockMsg(body, true, adminId);
         await handler.handleCommand(msg, mockSock);
@@ -999,12 +999,10 @@ describe('CommandHandler', () => {
     it('should still accept a fully scheduled !create', async () => {
       mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
 
-      const msg = createMockMsg('!create "Padel" 8 2099-01-01 20:00 Europe/Madrid --close-and-group 1h', true, adminId);
+      const msg = createMockMsg('!create "Padel" 8 2099-01-01 20:00 Europe/Madrid', true, adminId);
       await handler.handleCommand(msg, mockSock);
 
-      const event = db.getActiveEvent(chatId)!;
-      expect(event.title).toBe('Padel');
-      expect(event.close_and_group_offset_min).toBe(60);
+      expect(db.getActiveEvent(chatId)!.title).toBe('Padel');
     });
 
     it('should not count mentions as excess arguments for !invite', async () => {
@@ -1221,16 +1219,18 @@ describe('CommandHandler', () => {
       }), expect.anything());
     });
 
-    it('should create a scheduled event with close-and-group flag', async () => {
+    it('refuses the removed --close-and-group flag with the usage text', async () => {
       mockSock.groupMetadata.mockResolvedValue({
         participants: [{ id: adminId, admin: 'admin' }]
       });
 
-      const msg = createMockMsg('!create "Match" 10 2026-04-15 18:00 UTC --close-and-group 1h', true, adminId);
+      const msg = createMockMsg('!create "Match" 10 2099-04-15 18:00 UTC --close-and-group 1h', true, adminId);
       await handler.handleCommand(msg, mockSock);
 
-      const event = db.getActiveEvent(chatId);
-      expect(event?.close_and_group_offset_min).toBe(60);
+      expect(db.getActiveEvent(chatId)).toBeUndefined();
+      const reply = mockSock.sendMessage.mock.calls.at(-1)?.[1]?.text as string;
+      expect(reply).toContain('I did not understand "--close-and-group 1h"');
+      expect(reply).toContain('Usage: !create "Event Title" <slots> [YYYY-MM-DD HH:MM Timezone]');
     });
 
     it('should refuse an event scheduled in the past', async () => {
@@ -1398,6 +1398,67 @@ describe('CommandHandler', () => {
       }), expect.anything());
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(chatId), expect.any(Error));
       warn.mockRestore();
+    });
+  });
+
+  describe('!autogroup', () => {
+    const adminSock = () => mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
+    const lastReply = () => mockSock.sendMessage.mock.calls.at(-1)?.[1]?.text as string;
+
+    it('lets an admin set the offset', async () => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg('!autogroup 1h30m', true, adminId), mockSock);
+
+      expect(db.getAutoGroupOffsetMin(chatId)).toBe(90);
+      expect(lastReply()).toContain('1h 30m');
+    });
+
+    it('turns it off', async () => {
+      adminSock();
+      db.setAutoGroupOffsetMin(chatId, 60);
+
+      await handler.handleCommand(createMockMsg('!autogroup off', true, adminId), mockSock);
+
+      expect(db.getAutoGroupOffsetMin(chatId)).toBeNull();
+      expect(lastReply()).toContain('off');
+    });
+
+    it('shows the current setting to anyone', async () => {
+      db.setAutoGroupOffsetMin(chatId, 480);
+
+      await handler.handleCommand(createMockMsg('!autogroup', true, 'member@s.whatsapp.net'), mockSock);
+
+      expect(lastReply()).toContain('8h');
+      expect(db.getAutoGroupOffsetMin(chatId)).toBe(480);
+    });
+
+    it('refuses a non-admin who tries to change it', async () => {
+      mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: 'member@s.whatsapp.net', admin: null }] });
+
+      await handler.handleCommand(createMockMsg('!autogroup 1h', true, 'member@s.whatsapp.net'), mockSock);
+
+      expect(db.getAutoGroupOffsetMin(chatId)).toBeNull();
+      expect(lastReply()).toContain('admin');
+    });
+
+    it.each(['soon', '0m', '1d', '5'])('rejects %s with the usage text', async value => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg(`!autogroup ${value}`, true, adminId), mockSock);
+
+      expect(db.getAutoGroupOffsetMin(chatId)).toBeNull();
+      expect(lastReply()).toContain('Usage: !autogroup');
+    });
+
+    it('accepts the Spanish alias and answers in Spanish', async () => {
+      adminSock();
+      db.setLocale(chatId, 'es');
+
+      await handler.handleCommand(createMockMsg('!autogrupos 2h', true, adminId), mockSock);
+
+      expect(db.getAutoGroupOffsetMin(chatId)).toBe(120);
+      expect(lastReply()).toContain('Grupos automáticos');
     });
   });
 

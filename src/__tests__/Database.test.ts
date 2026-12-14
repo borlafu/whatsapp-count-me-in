@@ -482,6 +482,115 @@ describe('DatabaseManager auto-repeat setting', () => {
   });
 });
 
+describe('DatabaseManager auto-group setting', () => {
+  let db: DatabaseManager;
+
+  beforeEach(() => {
+    db = new DatabaseManager(':memory:');
+  });
+
+  it('is off by default', () => {
+    expect(db.getAutoGroupOffsetMin(chatId)).toBeNull();
+  });
+
+  it('stores and clears the offset', () => {
+    db.setAutoGroupOffsetMin(chatId, 480);
+    expect(db.getAutoGroupOffsetMin(chatId)).toBe(480);
+
+    db.setAutoGroupOffsetMin(chatId, null);
+    expect(db.getAutoGroupOffsetMin(chatId)).toBeNull();
+  });
+
+  it('leaves the language and auto-repeat of the chat alone', () => {
+    db.setLocale(chatId, 'es');
+    db.setAutoRepeatDays(chatId, 7);
+
+    db.setAutoGroupOffsetMin(chatId, 60);
+
+    expect(db.getLocale(chatId)).toBe('es');
+    expect(db.getAutoRepeatDays(chatId)).toBe(7);
+  });
+
+  it('is kept per chat', () => {
+    db.setAutoGroupOffsetMin(chatId, 60);
+    expect(db.getAutoGroupOffsetMin('other@g.us')).toBeNull();
+  });
+});
+
+describe('DatabaseManager schema v8 migration', () => {
+  const testDbPath = path.join(process.cwd(), 'test-migration-v8.db');
+
+  function buildV7Db(extraSql: string, settingsExtra = '') {
+    if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
+    const legacyDb = new Database(testDbPath);
+    legacyDb.exec(`
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL, title TEXT NOT NULL,
+        slots INTEGER NOT NULL, waitlist_enabled INTEGER DEFAULT 1, created_by TEXT NOT NULL,
+        status TEXT DEFAULT 'active', created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        event_at TEXT, timezone TEXT, close_and_group_offset_min INTEGER,
+        groups_triggered INTEGER DEFAULT 0, last_reminder_date TEXT
+      );
+      CREATE TABLE participants (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL, user_id TEXT NOT NULL,
+        user_name TEXT NOT NULL, status TEXT NOT NULL,
+        joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        invited_by TEXT, invited_by_name TEXT, join_source TEXT, cheer_resolved_at TEXT, promoted_at TEXT
+      );
+      CREATE TABLE chat_settings (
+        chat_id TEXT PRIMARY KEY, locale TEXT NOT NULL DEFAULT 'en', reminders_enabled INTEGER DEFAULT 1,
+        auto_repeat_days INTEGER${settingsExtra}
+      );
+      CREATE TABLE member_names (jid TEXT PRIMARY KEY, name TEXT NOT NULL);
+      INSERT INTO meta (key, value) VALUES ('schema_version', '7');
+      ${extraSql}
+    `);
+    legacyDb.close();
+  }
+
+  it("seeds each chat's setting from its latest event and keeps locale and auto-repeat", () => {
+    buildV7Db(`
+      INSERT INTO chat_settings (chat_id, locale, auto_repeat_days) VALUES ('a@g.us', 'es', 7);
+      INSERT INTO events (chat_id, title, slots, created_by, status, close_and_group_offset_min) VALUES ('a@g.us', 'Old', 8, 'x', 'concluded', 600);
+      INSERT INTO events (chat_id, title, slots, created_by, status, close_and_group_offset_min) VALUES ('a@g.us', 'New', 8, 'x', 'active', 480);
+      INSERT INTO events (chat_id, title, slots, created_by, status, close_and_group_offset_min) VALUES ('b@g.us', 'No chat row', 8, 'x', 'active', 60);
+    `);
+
+    const db = new DatabaseManager(testDbPath);
+    expect(db.getAutoGroupOffsetMin('a@g.us')).toBe(480);
+    expect(db.getLocale('a@g.us')).toBe('es');
+    expect(db.getAutoRepeatDays('a@g.us')).toBe(7);
+    expect(db.getAutoGroupOffsetMin('b@g.us')).toBe(60);
+    db.close();
+    fs.unlinkSync(testDbPath);
+  });
+
+  it('leaves a chat off when its latest event had no offset', () => {
+    buildV7Db(`
+      INSERT INTO events (chat_id, title, slots, created_by, status, close_and_group_offset_min) VALUES ('a@g.us', 'Old', 8, 'x', 'concluded', 600);
+      INSERT INTO events (chat_id, title, slots, created_by, status) VALUES ('a@g.us', 'Newest without', 8, 'x', 'active');
+    `);
+
+    const db = new DatabaseManager(testDbPath);
+    expect(db.getAutoGroupOffsetMin('a@g.us')).toBeNull();
+    db.close();
+    fs.unlinkSync(testDbPath);
+  });
+
+  it('tolerates a column left behind by a rollback', () => {
+    buildV7Db(
+      `INSERT INTO events (chat_id, title, slots, created_by, close_and_group_offset_min) VALUES ('a@g.us', 'E', 8, 'x', 90);`,
+      ', auto_group_offset_min INTEGER',
+    );
+
+    const db = new DatabaseManager(testDbPath);
+    expect(db.getAutoGroupOffsetMin('a@g.us')).toBe(90);
+    db.close();
+    fs.unlinkSync(testDbPath);
+  });
+});
+
 describe('holdsSpot', () => {
   it.each(['joined', 'pending_promotion'] as const)('is true for %s', status => {
     expect(holdsSpot(status)).toBe(true);

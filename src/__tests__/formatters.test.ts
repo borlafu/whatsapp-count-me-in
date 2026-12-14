@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatPeriod, formatCountdown, parseOffsetToMinutes, parseCloseAndGroupFlag, parsePositiveInt, formatEventDate, localToUtc, formatAbsenceGap, formatPhoneNumber, parsePeriodToDays, addDaysLocal } from '../formatters.js';
+import { formatOffset, formatPeriod, formatCountdown, parseOffsetToMinutes, parsePositiveInt, formatEventDate, localToUtc, formatAbsenceGap, formatPhoneNumber, parsePeriodToDays, addDaysLocal } from '../formatters.js';
 import { t } from '../i18n.js';
 
 describe('parsePositiveInt', () => {
@@ -69,26 +69,18 @@ describe('formatCountdown', () => {
   });
 });
 
-describe('parseCloseAndGroupFlag', () => {
-  it('returns the offset in minutes when the flag has a valid value', () => {
-    expect(parseCloseAndGroupFlag(['2026-12-20', '18:00', 'Europe/Madrid', '--close-and-group', '1h30m'])).toBe(90);
+describe('formatOffset', () => {
+  it('shows whole hours as hours', () => {
+    expect(formatOffset(60)).toBe('1h');
+    expect(formatOffset(480)).toBe('8h');
   });
 
-  it('finds the flag anywhere in the arguments', () => {
-    expect(parseCloseAndGroupFlag(['--close-and-group', '30m', 'extra'])).toBe(30);
+  it('shows minutes alone when under an hour', () => {
+    expect(formatOffset(45)).toBe('45m');
   });
 
-  it('returns undefined when the flag is absent', () => {
-    expect(parseCloseAndGroupFlag(['2026-12-20', '18:00', 'Europe/Madrid'])).toBeUndefined();
-  });
-
-  it('returns undefined when the flag has no value', () => {
-    expect(parseCloseAndGroupFlag(['--close-and-group'])).toBeUndefined();
-  });
-
-  it('returns undefined for an invalid or zero offset', () => {
-    expect(parseCloseAndGroupFlag(['--close-and-group', 'soon'])).toBeUndefined();
-    expect(parseCloseAndGroupFlag(['--close-and-group', '0m'])).toBeUndefined();
+  it('shows hours and minutes together', () => {
+    expect(formatOffset(90)).toBe('1h 30m');
   });
 });
 

@@ -142,14 +142,6 @@ export function parseOffsetToMinutes(s: string): number | null {
   return (parseInt(match[1] ?? '0') * 60) + parseInt(match[2] ?? '0');
 }
 
-/** Reads `--close-and-group <offset>` from command args; undefined when absent or invalid. */
-export function parseCloseAndGroupFlag(args: string[]): number | undefined {
-  const value = args[args.indexOf('--close-and-group') + 1];
-  if (!args.includes('--close-and-group') || !value) return undefined;
-  const mins = parseOffsetToMinutes(value);
-  return mins !== null && mins > 0 ? mins : undefined;
-}
-
 /**
  * Longest repeat period accepted. Beyond a year a typo like "9999999w" would
  * schedule an event in the year 193680, and far enough out the date maths
@@ -175,6 +167,13 @@ export function formatPeriod(days: number, locale: Locale): string {
   const units = PERIOD_UNITS[locale];
   const [count, [one, many]] = days % 7 === 0 ? [days / 7, units.week] : [days, units.day];
   return `${count} ${count === 1 ? one : many}`;
+}
+
+/** 480 becomes "8h", 90 becomes "1h 30m", 45 becomes "45m". */
+export function formatOffset(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 ? `${hours}h` : '', rest > 0 ? `${rest}m` : ''].filter(Boolean).join(' ');
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

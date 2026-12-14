@@ -5,7 +5,7 @@ import { renderMessage, t, type Locale, type MessageTemplates } from './i18n.js'
 import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
-import { formatPeriod, localToUtc, formatEventDate, formatCountdown, parseCloseAndGroupFlag, parsePeriodToDays, parsePositiveInt, formatGroups } from './formatters.js';
+import { formatPeriod, localToUtc, formatEventDate, formatCountdown, formatOffset, parseOffsetToMinutes, parsePeriodToDays, parsePositiveInt, formatGroups } from './formatters.js';
 import { buildLeaderboard, rankMarker, STATS_TOP, type LeaderboardRow } from './stats.js';
 import { collectMemberJids, findParticipant, rememberMemberName, resolveMemberName } from './memberNames.js';
 
@@ -120,6 +120,9 @@ export class CommandHandler {
         case 'autorepeat':
           await this.handleAutoRepeat(msg, chatId, senderId, args, sock, locale);
           break;
+        case 'autogroup':
+          await this.handleAutoGroup(msg, chatId, senderId, args, sock, locale);
+          break;
         case 'reminders':
           await this.handleReminders(msg, chatId, senderId, args, sock, locale);
           break;
@@ -176,7 +179,6 @@ export class CommandHandler {
     // Optional: YYYY-MM-DD HH:MM TZ
     let eventAt: string | undefined;
     let timezone: string | undefined;
-    let closeAndGroupOffsetMin: number | undefined;
 
     if (args[2] && /^\d{4}-\d{2}-\d{2}$/.test(args[2])) {
       const dateStr = args[2]!;
@@ -191,10 +193,9 @@ export class CommandHandler {
       }
       eventAt = utc;
       timezone = tz;
-      closeAndGroupOffsetMin = parseCloseAndGroupFlag(args);
     }
 
-    const result = this.eventService.createEvent(chatId, title, slots, userId, eventAt, timezone, closeAndGroupOffsetMin);
+    const result = this.eventService.createEvent(chatId, title, slots, userId, eventAt, timezone);
     // Render with the locale the service used, not the snapshot taken before
     // the admin lookup awaited, so the whole reply is in one language.
     await this.replyResult(msg, chatId, sock, result, locale);
@@ -213,7 +214,7 @@ export class CommandHandler {
       return await this.safeReply(msg, chatId, sock, t(locale, 'rescheduleUsage'));
     }
 
-    const result = this.eventService.rescheduleEvent(chatId, utc, tz, parseCloseAndGroupFlag(args));
+    const result = this.eventService.rescheduleEvent(chatId, utc, tz);
     await this.replyResult(msg, chatId, sock, result, locale);
   }
 
@@ -248,6 +249,25 @@ export class CommandHandler {
   private autoRepeatPeriod(chatId: string, locale: Locale): string | null {
     const days = this.db.getAutoRepeatDays(chatId);
     return days === null ? null : formatPeriod(days, locale);
+  }
+
+  private async handleAutoGroup(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
+    const value = args[0]?.toLowerCase();
+    if (value === undefined) {
+      const minutes = this.db.getAutoGroupOffsetMin(chatId);
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupStatus', minutes === null ? null : formatOffset(minutes)));
+    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
+    if (value === 'off') {
+      this.db.setAutoGroupOffsetMin(chatId, null);
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupOff'));
+    }
+    const minutes = parseOffsetToMinutes(value);
+    if (minutes === null || minutes <= 0) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupUsage'));
+    }
+    this.db.setAutoGroupOffsetMin(chatId, minutes);
+    await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupOn', formatOffset(minutes)));
   }
 
   private async handleReminders(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
