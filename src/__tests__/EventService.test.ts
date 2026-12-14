@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { EventService } from '../EventService.js';
 import { DatabaseManager } from '../Database.js';
 import { pinToday } from './clock.js';
+import { renderMessage } from '../i18n.js';
 
 describe('EventService', () => {
   let db: DatabaseManager;
@@ -16,6 +17,18 @@ describe('EventService', () => {
     // Each test gets a fresh in-memory database
     db = new DatabaseManager(':memory:');
     service = new EventService(db);
+  });
+
+  describe('getStatus', () => {
+    it('reports a message key the templates can render, with the title as its param', () => {
+      service.createEvent(chatId, 'Padel', 4, adminId);
+
+      const result = service.getStatus(chatId);
+
+      expect(result.success).toBe(true);
+      expect(result.messageKey).toBe('statusHeader');
+      expect(renderMessage('en', result.messageKey, result.params)).toContain('Padel');
+    });
   });
 
   describe('createEvent', () => {

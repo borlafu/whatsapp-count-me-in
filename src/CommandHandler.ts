@@ -1,7 +1,7 @@
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
 import type { DatabaseManager } from './Database.js';
-import { t, type Locale, type MessageTemplates } from './i18n.js';
+import { renderMessage, t, type Locale, type MessageTemplates } from './i18n.js';
 import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
@@ -203,7 +203,7 @@ export class CommandHandler {
     const result = this.eventService.createEvent(chatId, title, slots, userId, eventAt, timezone, closeAndGroupOffsetMin);
     // Render with the locale the service used, not the snapshot taken before
     // the admin lookup awaited, so the whole reply is in one language.
-    await this.safeReply(msg, chatId, sock, t(result.locale ?? locale, result.messageKey as any, ...(result.params || [])));
+    await this.replyResult(msg, chatId, sock, result, locale);
   }
 
   private async handleReschedule(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -227,7 +227,7 @@ export class CommandHandler {
     }
 
     const result = this.eventService.rescheduleEvent(chatId, utc, tz, closeAndGroupOffsetMin);
-    await this.safeReply(msg, chatId, sock, t(result.locale ?? locale, result.messageKey as any, ...(result.params || [])));
+    await this.replyResult(msg, chatId, sock, result, locale);
   }
 
   private async handleRepeat(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -237,7 +237,7 @@ export class CommandHandler {
       return await this.safeReply(msg, chatId, sock, t(locale, 'repeatUsage'));
     }
     const result = this.eventService.repeatEvent(chatId, userId, days);
-    await this.safeReply(msg, chatId, sock, t(result.locale ?? locale, result.messageKey as any, ...(result.params || [])));
+    await this.replyResult(msg, chatId, sock, result, locale);
   }
 
   private async handleAutoRepeat(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -287,7 +287,7 @@ export class CommandHandler {
     if (result.showStatus) {
       await this.handleStatus(msg, chatId, sock, replyLocale);
     } else {
-      await this.safeReply(msg, chatId, sock, t(replyLocale, result.messageKey as any, ...(result.params || [])));
+      await this.replyResult(msg, chatId, sock, result, locale);
     }
 
     if (result.cheer) {
@@ -322,7 +322,7 @@ export class CommandHandler {
     if (result.showStatus) {
       await this.handleStatus(msg, chatId, sock, locale);
     } else {
-      await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])));
+      await this.replyResult(msg, chatId, sock, result, locale);
     }
   }
 
@@ -390,7 +390,7 @@ export class CommandHandler {
   private async replyToWithdrawal(msg: WAMessage, chatId: string, sock: WASocket, locale: Locale, result: ServiceResult) {
     if (!result.success) {
       if (result.messageKey) {
-        await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])));
+        await this.replyResult(msg, chatId, sock, result, locale);
       }
       return;
     }
@@ -405,7 +405,7 @@ export class CommandHandler {
     } else {
       const options: { mentions?: string[] } = {};
       if (result.mentions) options.mentions = result.mentions;
-      await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])), options);
+      await this.replyResult(msg, chatId, sock, result, locale, options);
     }
 
     if (result.streakLoss) {
@@ -431,8 +431,8 @@ export class CommandHandler {
     }
   }
 
-  private async sendCheer(chatId: string, sock: WASocket, locale: Locale, messageKey: keyof MessageTemplates, params: any[], mentions: string[]) {
-    await this.sendAside(chatId, sock, t(locale, messageKey as any, ...params), mentions);
+  private async sendCheer(chatId: string, sock: WASocket, locale: Locale, messageKey: keyof MessageTemplates, params: unknown[], mentions: string[]) {
+    await this.sendAside(chatId, sock, renderMessage(locale, messageKey, params), mentions);
   }
 
   private async handleRename(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -440,7 +440,7 @@ export class CommandHandler {
     const newTitle = (args[0] ?? '').trim().substring(0, 100);
     if (!newTitle) return await this.safeReply(msg, chatId, sock, t(locale, 'renameUsage'));
     const result = this.eventService.renameEvent(chatId, newTitle);
-    await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])));
+    await this.replyResult(msg, chatId, sock, result, locale);
   }
 
   private async handleResize(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -450,7 +450,7 @@ export class CommandHandler {
       return await this.safeReply(msg, chatId, sock, t(locale, 'resizeUsage'));
     }
     const result = this.eventService.resizeEvent(chatId, newSlots);
-    await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])));
+    await this.replyResult(msg, chatId, sock, result, locale);
     if (result.promotions && result.promotions.length > 0) {
       const mentions = result.promotions.map(p => p.userId);
       const names = result.promotions.map(p => `@${p.userId.split('@')[0]}`).join(', ');
@@ -463,13 +463,13 @@ export class CommandHandler {
   private async handleCancel(msg: WAMessage, chatId: string, userId: string, sock: WASocket, locale: Locale) {
     if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const result = this.eventService.cancelEvent(chatId);
-    await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])));
+    await this.replyResult(msg, chatId, sock, result, locale);
   }
 
   private async handleConclude(msg: WAMessage, chatId: string, userId: string, sock: WASocket, locale: Locale) {
     if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const result = this.eventService.concludeEvent(chatId);
-    await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])));
+    await this.replyResult(msg, chatId, sock, result, locale);
   }
 
   private async handleGroups(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -500,7 +500,7 @@ export class CommandHandler {
   async handleStatus(msg: WAMessage, chatId: string, sock: WASocket, locale: Locale) {
     const result = this.eventService.getStatus(chatId);
     if (!result.success) {
-      return await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any));
+      return await this.replyResult(msg, chatId, sock, result, locale);
     }
     const data = result.data!;
     const joined = data.participants.filter((p: any) => p.status === 'joined' || p.status === 'pending_promotion');
@@ -556,6 +556,11 @@ export class CommandHandler {
     }
 
     await this.safeReply(msg, chatId, sock, lines.join('\n'));
+  }
+
+  /** Replies with a service result's message, in the language the service resolved for the chat. */
+  private async replyResult(msg: WAMessage, chatId: string, sock: WASocket, result: ServiceResult, locale: Locale, options: { mentions?: string[] } = {}) {
+    await this.safeReply(msg, chatId, sock, renderMessage(result.locale ?? locale, result.messageKey, result.params), options);
   }
 
   private async safeReply(msg: WAMessage, chatId: string, sock: WASocket, text: string, options: { mentions?: string[] } = {}) {

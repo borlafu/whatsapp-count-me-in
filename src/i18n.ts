@@ -373,6 +373,16 @@ const messages: Record<Locale, MessageTemplates> = {
   },
 };
 
+/**
+ * Renders a template chosen at runtime, such as a service result's key and
+ * params. The static pairing of key and argument types that `t` enforces is
+ * not knowable here, so this is the one place that gives it up.
+ */
+export function renderMessage(locale: Locale, key: keyof MessageTemplates, params: readonly unknown[] = []): string {
+  const fn = messages[locale][key] as (...a: unknown[]) => string;
+  return fn(...params);
+}
+
 export function t<K extends keyof MessageTemplates>(
   locale: Locale,
   key: K,
