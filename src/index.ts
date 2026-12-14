@@ -87,7 +87,7 @@ class WhatsAppBot {
     this.eventService = new EventService(this.db);
     this.commandHandler = new CommandHandler(this.eventService, this.db, this.contactNames);
 
-    this.authState = createAuthStateProvider(AUTH_DIR, this.notifier);
+    this.authState = createAuthStateProvider(AUTH_DIR);
     this.connection = new ConnectionManager({
       authState: this.authState,
       createSocket: state => this.createSocket(state),

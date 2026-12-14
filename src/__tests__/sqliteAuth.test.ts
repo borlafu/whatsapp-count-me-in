@@ -2,48 +2,33 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, mkdir, writeFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { createAuthStateProvider } from '../connection/sqliteAuth.js';
-import type { Notifier } from '../notify/Notifier.js';
 
 const AUTH = '.auth_info_baileys';
 
 describe('createAuthStateProvider', () => {
   let root: string;
   let authDir: string;
-  let alerts: Array<{ subject: string; body: string }>;
-  let notifier: Notifier;
 
   beforeEach(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'sqlite-auth-test-'));
     authDir = path.join(root, AUTH);
-    alerts = [];
-    notifier = { send: vi.fn(async a => { alerts.push(a); }) } as unknown as Notifier;
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await rm(root, { recursive: true, force: true });
   });
 
-  const provider = () => createAuthStateProvider(AUTH, notifier, root);
+  const provider = () => createAuthStateProvider(AUTH, root);
   const names = async () => (await readdir(authDir)).sort();
 
-  /** Builds a folder exactly as the previous release wrote it. */
-  async function seedLegacy(): Promise<{ noiseKey: unknown }> {
-    await mkdir(authDir, { recursive: true });
-    const legacy = await useMultiFileAuthState(authDir);
-    await legacy.state.keys.set({ 'pre-key': { '5': { z: 5 }, '6': { z: 6 } }, session: { 'a:1': { q: 1 } } });
-    await legacy.saveCreds();
-    return { noiseKey: legacy.state.creds.noiseKey };
-  }
-
-  it('starts a fresh install with an auth.db and no legacy folder', async () => {
+  it('starts a fresh install with an auth.db', async () => {
     const p = provider();
     const { state } = await p.load();
 
     expect(state.creds.registered).toBe(false);
     expect(await names()).toContain('auth.db');
-    expect(await names()).not.toContain('legacy-multifile');
     p.close();
   });
 
@@ -61,54 +46,6 @@ describe('createAuthStateProvider', () => {
     expect(Buffer.from(b.state.creds.noiseKey.private).equals(Buffer.from(noiseKey.private))).toBe(true);
     expect((await b.state.keys.get('pre-key', ['1']))['1']).toEqual({ a: 1 });
     second.close();
-  });
-
-  it('migrates a legacy multi-file folder and moves the old files aside', async () => {
-    const { noiseKey } = (await seedLegacy()) as { noiseKey: { private: Uint8Array } };
-    const p = provider();
-
-    const { state } = await p.load();
-
-    expect(Buffer.from(state.creds.noiseKey.private).equals(Buffer.from(noiseKey.private))).toBe(true);
-    expect((await state.keys.get('pre-key', ['5', '6']))['6']).toEqual({ z: 6 });
-    expect((await state.keys.get('session', ['a-1']))['a-1'] ?? (await state.keys.get('session', ['a:1']))['a:1']).toEqual({ q: 1 });
-    const top = await names();
-    expect(top).toContain('auth.db');
-    expect(top).toContain('legacy-multifile');
-    expect(top).not.toContain('creds.json');
-    expect(await readdir(path.join(authDir, 'legacy-multifile'))).toContain('creds.json');
-    expect(alerts).toHaveLength(0);
-    p.close();
-  });
-
-  it('does not migrate twice: a second start reads auth.db', async () => {
-    await seedLegacy();
-    const first = provider();
-    await first.load();
-    first.close();
-
-    const second = provider();
-    const { state } = await second.load();
-
-    expect((await state.keys.get('pre-key', ['5']))['5']).toEqual({ z: 5 });
-    expect(alerts).toHaveLength(0);
-    second.close();
-  });
-
-  it('falls back to the legacy store and alerts when migration cannot complete', async () => {
-    await seedLegacy();
-    // A file where the parking folder should go makes the last migration step fail.
-    await writeFile(path.join(authDir, 'legacy-multifile'), 'in the way');
-    const p = provider();
-
-    const { state } = await p.load();
-
-    expect(state.creds.noiseKey).toBeDefined();
-    expect(await names()).toContain('creds.json');
-    expect(await names()).not.toContain('auth.db');
-    expect(alerts).toHaveLength(1);
-    expect(alerts[0]!.subject).toMatch(/auth/i);
-    p.close();
   });
 
   it('closes the previous handle when load() runs again (reconnect)', async () => {
@@ -136,5 +73,36 @@ describe('createAuthStateProvider', () => {
     await p.load();
     p.close();
     expect(() => p.close()).not.toThrow();
+  });
+
+  describe('files from the old multi-file store', () => {
+    async function seedLegacyCreds() {
+      await mkdir(authDir, { recursive: true });
+      await writeFile(path.join(authDir, 'creds.json'), '{}');
+    }
+
+    it('warns once that they are not used, and leaves them alone', async () => {
+      await seedLegacyCreds();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const p = provider();
+
+      await p.load();
+      await p.load();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toContain('creds.json');
+      expect(await names()).toContain('creds.json');
+      p.close();
+    });
+
+    it('stays quiet when there is nothing left over', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const p = provider();
+
+      await p.load();
+
+      expect(warn).not.toHaveBeenCalled();
+      p.close();
+    });
   });
 });

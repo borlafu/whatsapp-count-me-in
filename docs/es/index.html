@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WhatsApp Count Me In — Bot ligero para registro de eventos en grupos de WhatsApp</title>
-  <meta name="description" content="Un bot de WhatsApp superligero para gestionar registros de eventos y listas de espera en grupos. Código abierto, funciona con menos de 100 MB de RAM, se despliega en 60 segundos.">
+  <meta name="description" content="Un bot de WhatsApp superligero para gestionar registros de eventos y listas de espera en grupos. Código abierto, funciona con menos de 150 MB de RAM, se despliega en 60 segundos.">
   <meta name="keywords" content="WhatsApp bot, gestión de eventos, bot de registro, lista de espera, código abierto, ligero">
   <meta name="author" content="borlafu">
   <meta property="og:title" content="WhatsApp Count Me In">
@@ -102,10 +102,11 @@
       --color-bg-terminal: oklch(0.14 0.008 260);
       --color-text-primary: oklch(0.18 0.01 260);
       --color-text-secondary: oklch(0.45 0.01 260);
-      --color-text-muted: oklch(0.58 0.01 260);
-      --color-accent: oklch(0.52 0.14 180);
-      --color-accent-hover: oklch(0.46 0.14 180);
-      --color-accent-subtle: oklch(0.52 0.14 180 / 0.1);
+      --color-text-muted: oklch(0.5 0.01 260);
+      --color-accent: oklch(0.47 0.14 180);
+      --color-on-accent: oklch(1 0 0);
+      --color-accent-hover: oklch(0.41 0.14 180);
+      --color-accent-subtle: oklch(0.47 0.14 180 / 0.1);
       --color-border: oklch(0.85 0.005 260);
       --color-border-subtle: oklch(0.9 0.005 260);
       --color-code-green: oklch(0.72 0.14 155);
@@ -122,10 +123,11 @@
         --color-bg-terminal: oklch(0.14 0.008 260);
         --color-text-primary: oklch(0.18 0.01 260);
         --color-text-secondary: oklch(0.45 0.01 260);
-        --color-text-muted: oklch(0.58 0.01 260);
-        --color-accent: oklch(0.52 0.14 180);
-        --color-accent-hover: oklch(0.46 0.14 180);
-        --color-accent-subtle: oklch(0.52 0.14 180 / 0.1);
+        --color-text-muted: oklch(0.5 0.01 260);
+        --color-accent: oklch(0.47 0.14 180);
+      --color-on-accent: oklch(1 0 0);
+        --color-accent-hover: oklch(0.41 0.14 180);
+        --color-accent-subtle: oklch(0.47 0.14 180 / 0.1);
         --color-border: oklch(0.85 0.005 260);
         --color-border-subtle: oklch(0.9 0.005 260);
         --color-code-green: oklch(0.72 0.14 155);
@@ -378,7 +380,7 @@
       font-family: 'Satoshi', sans-serif;
       font-size: var(--text-sm);
       font-weight: 600;
-      color: oklch(0.13 0.01 260);
+      color: var(--color-on-accent, oklch(0.13 0.01 260));
       background: var(--color-accent);
       padding: var(--space-3) var(--space-6);
       border-radius: var(--radius-sm);
@@ -907,7 +909,7 @@
         <h1><span class="hero-gradient-text">Registro de eventos</span> para grupos de WhatsApp, sin el caos</h1>
 
         <p class="hero-tagline">
-          Un bot que gestiona confirmaciones, listas de espera, programación, generación de equipos e invitaciones en tu grupo de WhatsApp — funcionando con menos de 100 MB de RAM.
+          Un bot que gestiona confirmaciones, listas de espera, programación, generación de equipos e invitaciones en tu grupo de WhatsApp — funcionando con menos de 150 MB de RAM.
         </p>
 
         <div class="hero-actions">
@@ -927,7 +929,7 @@
 
         <div class="hero-meta">
           <div class="hero-stat">
-            <span class="hero-stat-value">&lt; 100 MB</span>
+            <span class="hero-stat-value">&lt; 150 MB</span>
             <span class="hero-stat-label">Uso de RAM</span>
           </div>
           <div class="hero-stat">
@@ -967,7 +969,7 @@
             </div>
             <h3 class="feature-title">Gestión de cupos con promoción automática de lista de espera</h3>
             <p class="feature-desc">
-              Los administradores crean un evento con un número fijo de cupos usando <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!create "Fútbol Viernes" 12</code>. Los miembros se unen con <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!join</code> — una vez que el evento se llena, todos los demás se agregan a la lista de espera. Cuando alguien se retira, la primera persona en la lista de espera es promovida y notificada automáticamente.
+              Los administradores crean un evento con un número fijo de cupos usando <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!create "Fútbol Viernes" 12</code>. Los miembros se unen con <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!join</code> — una vez que el evento se llena, todos los demás se agregan a la lista de espera. Cuando alguien se retira, la primera persona en la lista de espera es promovida y notificada automáticamente. Si no confirma en 8 horas, el cupo pasa a la siguiente persona.
               Sin barajamiento manual, sin mensajes perdidos.
             </p>
           </article>
@@ -1029,7 +1031,7 @@
             </div>
             <h3 class="feature-title">Motor ligero</h3>
             <p class="feature-desc">
-              Construido sobre Baileys (sin Chromium, sin Puppeteer) con SQLite a través de better-sqlite3. Funciona cómodamente en un VPS de 1 GB. Se envía como una única imagen Docker de unos 90 MB.
+              Construido sobre Baileys (sin Chromium, sin Puppeteer) con SQLite a través de better-sqlite3. Funciona cómodamente en un VPS de 1 GB. Se envía como una única imagen Docker de unos 90 MB, con copias de seguridad diarias de SQLite de los datos y de la sesión y un healthcheck de Docker incluidos.
             </p>
           </article>
         </div>
