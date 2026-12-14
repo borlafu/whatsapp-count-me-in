@@ -94,6 +94,64 @@ describe('CommandHandler', () => {
     }), expect.anything());
   });
 
+  describe('!stats', () => {
+    const ana = 'ana@s.whatsapp.net';
+    const luis = 'luis@s.whatsapp.net';
+
+    function finishedEvent(at: string, attendees: Array<[string, string]>) {
+      const id = Number(db.createEvent(chatId, 'Padel', 10, true, adminId, at, 'UTC'));
+      for (const [jid, name] of attendees) db.addParticipant(id, jid, name, 'joined');
+      db.concludeEvent(id);
+    }
+
+    it('tells the group when there is nothing to rank yet', async () => {
+      await handler.handleCommand(createMockMsg('!stats'), mockSock);
+
+      expect(repliedTexts()[0]).toContain('No finished events');
+    });
+
+    it('lists the most regular attendees with their count and streak', async () => {
+      finishedEvent('2026-03-01T18:00:00Z', [[ana, 'Ana'], [luis, 'Luis']]);
+      finishedEvent('2026-03-08T18:00:00Z', [[ana, 'Ana']]);
+      finishedEvent('2026-03-15T18:00:00Z', [[ana, 'Ana']]);
+
+      await handler.handleCommand(createMockMsg('!stats'), mockSock);
+
+      const text = repliedTexts()[0]!;
+      expect(text).toContain('3 finished events');
+      expect(text).toContain('🥇 Ana — 3/3 · 🔥 3');
+      expect(text).toContain('🥈 Luis — 1/3');
+    });
+
+    it('shows the asker their own place when they are outside the top list', async () => {
+      for (let day = 1; day <= 3; day++) {
+        const crowd: Array<[string, string]> = ['a', 'b', 'c', 'd', 'e', 'f'].map(n => [`${n}@s.whatsapp.net`, n.toUpperCase()]);
+        finishedEvent(`2026-03-0${day}T18:00:00Z`, crowd);
+      }
+      finishedEvent('2026-03-09T18:00:00Z', [[userId, 'Test User']]);
+
+      await handler.handleCommand(createMockMsg('!stats'), mockSock);
+
+      const text = repliedTexts()[0]!;
+      expect(text).not.toContain('Test User —');
+      expect(text).toContain('👤 You: #7 — 1/4');
+    });
+
+    it('answers in the language of the chat', async () => {
+      db.setLocale(chatId, 'es');
+
+      await handler.handleCommand(createMockMsg('!estadisticas'), mockSock);
+
+      expect(repliedTexts()[0]).toContain('Aún no hay eventos finalizados');
+    });
+
+    it('refuses extra arguments like the other commands', async () => {
+      await handler.handleCommand(createMockMsg('!stats now'), mockSock);
+
+      expect(repliedTexts()[0]).toContain('!stats');
+    });
+  });
+
   describe('!create', () => {
     it('should allow admin to create an event', async () => {
       mockSock.groupMetadata.mockResolvedValue({

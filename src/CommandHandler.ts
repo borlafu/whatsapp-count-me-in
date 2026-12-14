@@ -6,6 +6,7 @@ import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
 import { localToUtc, formatEventDate, formatCountdown, parseOffsetToMinutes, parsePeriodToDays, parsePositiveInt, formatGroups } from './formatters.js';
+import { buildLeaderboard, rankMarker, STATS_TOP, type LeaderboardRow } from './stats.js';
 import { collectMemberJids, findParticipant, rememberMemberName, resolveMemberName } from './memberNames.js';
 
 /** One @mention, paired with the display name the sender's client wrote for it. */
@@ -85,6 +86,9 @@ export class CommandHandler {
           break;
         case 'status':
           await this.handleStatus(msg, chatId, sock, locale);
+          break;
+        case 'stats':
+          await this.handleStats(msg, chatId, senderId, sock, locale);
           break;
         case 'cancel':
           await this.handleCancel(msg, chatId, senderId, sock, locale);
@@ -513,6 +517,29 @@ export class CommandHandler {
       });
     }
     await this.safeReply(msg, chatId, sock, text);
+  }
+
+  async handleStats(msg: WAMessage, chatId: string, senderId: string, sock: WASocket, locale: Locale) {
+    const { events, attendance } = this.db.getAttendanceStats(chatId);
+    const board = buildLeaderboard(events, attendance);
+    if (board.rows.length === 0) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'statsEmpty'));
+    }
+
+    const nameOf = (row: LeaderboardRow) => this.contactNames.get(row.userId) ?? row.userName;
+    const lines = [t(locale, 'statsHeader', board.totalEvents), ''];
+    for (const row of board.rows.slice(0, STATS_TOP)) {
+      lines.push(t(locale, 'statsRow', rankMarker(row.rank), nameOf(row), row.attended, board.totalEvents, row.currentStreak));
+    }
+
+    // The asker's own place, when they attended but did not make the list.
+    const own = board.rows.findIndex(row => row.userId === senderId);
+    if (own >= STATS_TOP) {
+      const row = board.rows[own]!;
+      lines.push('', t(locale, 'statsYou', row.rank, row.attended, board.totalEvents, row.currentStreak));
+    }
+
+    await this.safeReply(msg, chatId, sock, lines.join('\n'));
   }
 
   private async safeReply(msg: WAMessage, chatId: string, sock: WASocket, text: string, options: { mentions?: string[] } = {}) {

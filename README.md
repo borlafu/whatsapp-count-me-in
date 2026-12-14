@@ -81,6 +81,7 @@ Bot (an hour before kick-off):
 **Friendly bot**
 
 - **Participation cheers**: a welcome for first-timers, streak milestones (3, 5, then every 10th event), a "welcome back" after a long absence, and a heads-up when someone with a streak withdraws. Cancelled events never count towards anyone's history.
+- **Attendance leaderboard**: `!stats` ranks the group's most regular members by finished events attended, with current streaks, and shows you your own place if you are outside the top five.
 - **Forgiving commands**: a command never runs with arguments it does not understand, a near-miss like `!salirr` gets a "did you mean" reply, and ordinary `!` chatter stays ignored.
 - **English and Spanish**, switchable per group, with Spanish command aliases (`!crear`, `!unirse`, `!salir`, …).
 
@@ -110,6 +111,7 @@ Everything works in English or Spanish. `Admin` means group admins only.
 | `!invite "Guest Name"` / `!invite @member …` | Sign up a guest, or the members you mention exactly as if they had sent `!join`. Any member can do this. |
 | `!leave [index \| name \| @member]` | Withdraw. With no argument it withdraws you; otherwise whoever you name (a `!status` number, a name, an @mention). You can remove yourself and your own guests; admins can remove anyone. A name matching more than one person is refused so nothing is removed by accident. |
 | `!status` | List participants and the waitlist, with a countdown for scheduled events. |
+| `!stats` | Attendance leaderboard for the group: top five by finished events attended, with current streaks, plus your own place. Only scheduled events that have finished count. Spanish: `!estadisticas`. |
 | `!help` | Show the command list. |
 
 **Spanish aliases**: `!crear`, `!unirse` (`!unirme`, `!apuntame`, `!entrar`, …), `!espera`, `!salir`

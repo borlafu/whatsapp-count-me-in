@@ -16,6 +16,7 @@ type UsageKeyName =
   | 'waitlistUsage'
   | 'leaveUsage'
   | 'statusUsage'
+  | 'statsUsage'
   | 'cancelUsage'
   | 'concludeUsage'
   | 'resizeUsage'
@@ -55,6 +56,7 @@ const specs: Record<string, CommandSpec> = {
   waitlist: { maxArgs: 0, usageKey: 'waitlistUsage' },
   leave: { maxArgs: 1, usageKey: 'leaveUsage', mentionDriven: true },
   status: { maxArgs: 0, usageKey: 'statusUsage' },
+  stats: { maxArgs: 0, usageKey: 'statsUsage' },
   cancel: { maxArgs: 0, usageKey: 'cancelUsage' },
   conclude: { maxArgs: 0, usageKey: 'concludeUsage' },
   resize: { maxArgs: 1, usageKey: 'resizeUsage' },
