@@ -140,15 +140,23 @@ export class CommandHandler {
       const metadata = await sock.groupMetadata(chatId);
       const participant = findParticipant(metadata.participants, userId);
       return !!(participant && (participant.admin === 'admin' || participant.admin === 'superadmin'));
-    } catch (e) {
+    } catch (err) {
+      // Denying is the safe default, but without a trace a failed lookup looks
+      // exactly like "not an admin" to whoever is debugging it.
+      console.warn(`Could not read the admins of ${chatId}; treating ${userId} as a non-admin:`, err);
       return false;
     }
   }
 
+  /** Replies "admin only" and returns false when the sender is not a group admin. */
+  private async ensureAdmin(msg: WAMessage, chatId: string, userId: string, sock: WASocket, locale: Locale): Promise<boolean> {
+    if (await this.isAdmin(chatId, userId, sock)) return true;
+    await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
+    return false;
+  }
+
   private async handleLang(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const newLang = args[0]?.toLowerCase();
     if (!newLang || (newLang !== 'en' && newLang !== 'es')) {
       return await this.safeReply(msg, chatId, sock, t(locale, 'langUsage'));
@@ -158,9 +166,7 @@ export class CommandHandler {
   }
 
   private async handleCreate(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const title = (args[0] ?? '').trim().substring(0, 100);
     const slots = parsePositiveInt(args[1]);
     if (!title || slots === null) {
@@ -201,9 +207,7 @@ export class CommandHandler {
   }
 
   private async handleReschedule(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const dateStr = args[0];
     const timeStr = args[1];
     const tz = args[2];
@@ -227,9 +231,7 @@ export class CommandHandler {
   }
 
   private async handleRepeat(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const days = parsePeriodToDays(args[0] ?? '1w');
     if (days === null) {
       return await this.safeReply(msg, chatId, sock, t(locale, 'repeatUsage'));
@@ -243,9 +245,7 @@ export class CommandHandler {
     if (value === undefined) {
       return await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatStatus', this.autoRepeatPeriod(chatId, locale)));
     }
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     if (value === 'off') {
       this.db.setAutoRepeatDays(chatId, null);
       return await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatOff'));
@@ -264,9 +264,7 @@ export class CommandHandler {
   }
 
   private async handleReminders(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const val = args[0]?.toLowerCase();
     if (val !== 'on' && val !== 'off') {
       return await this.safeReply(msg, chatId, sock, t(locale, 'remindersUsage'));
@@ -438,9 +436,7 @@ export class CommandHandler {
   }
 
   private async handleRename(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const newTitle = (args[0] ?? '').trim().substring(0, 100);
     if (!newTitle) return await this.safeReply(msg, chatId, sock, t(locale, 'renameUsage'));
     const result = this.eventService.renameEvent(chatId, newTitle);
@@ -448,9 +444,7 @@ export class CommandHandler {
   }
 
   private async handleResize(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const newSlots = parsePositiveInt(args[0]);
     if (newSlots === null) {
       return await this.safeReply(msg, chatId, sock, t(locale, 'resizeUsage'));
@@ -467,25 +461,19 @@ export class CommandHandler {
   }
 
   private async handleCancel(msg: WAMessage, chatId: string, userId: string, sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const result = this.eventService.cancelEvent(chatId);
     await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])));
   }
 
   private async handleConclude(msg: WAMessage, chatId: string, userId: string, sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     const result = this.eventService.concludeEvent(chatId);
     await this.safeReply(msg, chatId, sock, t(locale, result.messageKey as any, ...(result.params || [])));
   }
 
   private async handleGroups(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
-    if (!(await this.isAdmin(chatId, userId, sock))) {
-      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
-    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
 
     const event = this.db.getActiveEvent(chatId);
     if (!event) {

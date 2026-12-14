@@ -1386,6 +1386,21 @@ describe('CommandHandler', () => {
     });
   });
 
+  describe('admin check', () => {
+    it('refuses and logs a warning when the group metadata cannot be read', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockSock.groupMetadata.mockRejectedValue(new Error('rate-overlimit'));
+
+      await handler.handleCommand(createMockMsg('!cancel', true, adminId), mockSock);
+
+      expect(mockSock.sendMessage).toHaveBeenCalledWith(chatId, expect.objectContaining({
+        text: expect.stringContaining('Only group admins')
+      }), expect.anything());
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(chatId), expect.any(Error));
+      warn.mockRestore();
+    });
+  });
+
   describe('!autorepeat', () => {
     const adminSock = () => mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
     const lastReply = () => mockSock.sendMessage.mock.calls.at(-1)?.[1]?.text as string;
