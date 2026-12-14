@@ -61,6 +61,8 @@ const aliases: Record<string, string> = {
   '!reprogramar': 'reschedule',
   '!repeat': 'repeat',
   '!repetir': 'repeat',
+  '!autorepeat': 'autorepeat',
+  '!autorepetir': 'autorepeat',
   '!reminders': 'reminders',
   '!recordatorios': 'reminders',
 };

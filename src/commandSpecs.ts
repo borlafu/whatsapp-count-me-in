@@ -26,6 +26,7 @@ type UsageKeyName =
   | 'groupsUsage'
   | 'rescheduleUsage'
   | 'repeatUsage'
+  | 'autoRepeatUsage'
   | 'remindersUsage'
   | 'helpUsage';
 
@@ -52,6 +53,8 @@ const specs: Record<string, CommandSpec> = {
   reschedule: { maxArgs: 5, usageKey: 'rescheduleUsage' },
   // period
   repeat: { maxArgs: 1, usageKey: 'repeatUsage' },
+  // period or off
+  autorepeat: { maxArgs: 1, usageKey: 'autoRepeatUsage' },
   join: { maxArgs: 0, usageKey: 'joinUsage' },
   waitlist: { maxArgs: 0, usageKey: 'waitlistUsage' },
   leave: { maxArgs: 1, usageKey: 'leaveUsage', mentionDriven: true },

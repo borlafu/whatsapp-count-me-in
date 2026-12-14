@@ -117,6 +117,9 @@ export class CommandHandler {
         case 'repeat':
           await this.handleRepeat(msg, chatId, senderId, args, sock, locale);
           break;
+        case 'autorepeat':
+          await this.handleAutoRepeat(msg, chatId, senderId, args, sock, locale);
+          break;
         case 'reminders':
           await this.handleReminders(msg, chatId, senderId, args, sock, locale);
           break;
@@ -233,6 +236,26 @@ export class CommandHandler {
     }
     const result = this.eventService.repeatEvent(chatId, userId, days);
     await this.safeReply(msg, chatId, sock, t(result.locale ?? locale, result.messageKey as any, ...(result.params || [])));
+  }
+
+  private async handleAutoRepeat(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
+    const value = args[0]?.toLowerCase();
+    if (value === undefined) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatStatus', this.db.getAutoRepeatDays(chatId)));
+    }
+    if (!(await this.isAdmin(chatId, userId, sock))) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
+    }
+    if (value === 'off') {
+      this.db.setAutoRepeatDays(chatId, null);
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatOff'));
+    }
+    const days = parsePeriodToDays(value);
+    if (days === null) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatUsage'));
+    }
+    this.db.setAutoRepeatDays(chatId, days);
+    await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatOn', days));
   }
 
   private async handleReminders(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {

@@ -1,4 +1,4 @@
-import type { DatabaseManager } from './Database.js';
+import type { DatabaseManager, WhatsAppEvent } from './Database.js';
 import type { EventService } from './EventService.js';
 import { t, type Locale } from './i18n.js';
 import { formatCountdown, formatGroups } from './formatters.js';
@@ -45,6 +45,19 @@ export class Scheduler {
     }
   }
 
+  /** Recreates a just-concluded event when its chat has auto-repeat on. */
+  private autoRepeat(concluded: WhatsAppEvent) {
+    const days = this.db.getAutoRepeatDays(concluded.chat_id);
+    if (days === null) return;
+
+    const result = this.eventService.repeatEvent(concluded.chat_id, concluded.created_by, days);
+    if (!result.success) return;
+
+    const locale = result.locale ?? this.getLocale(concluded.chat_id);
+    const [title, slots, dateStr] = result.params as [string, number, string];
+    this.sendMessage(concluded.chat_id, t(locale, 'eventAutoRepeated', title, slots, dateStr)).catch(console.error);
+  }
+
   private tick() {
     const now = this.nowFn();
     this.expirePromotions(now);
@@ -64,6 +77,7 @@ export class Scheduler {
         // newest active event, which is not necessarily the expired one.
         this.eventService.concludeEventById(event.id);
         this.sendMessage(event.chat_id, t(locale, 'eventConcluded', event.title)).catch(console.error);
+        this.autoRepeat(event);
         continue;
       }
 

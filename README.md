@@ -75,7 +75,7 @@ Bot (an hour before kick-off):
 - **Date, time and timezone** with a live countdown in `!status`; the bot refuses dates in the past.
 - **Auto-close and groups**: close registrations and post balanced random teams a set time before the event (`--close-and-group 1h`).
 - **Auto-conclude**: a timed event concludes itself when its time is reached.
-- **Recurring events**: `!repeat` recreates the last event a week later (or `2w`, `3d`, …), keeping its wall-clock time across daylight-saving changes.
+- **Recurring events**: `!repeat` recreates the last event a week later (or `2w`, `3d`, …), keeping its wall-clock time across daylight-saving changes. `!autorepeat 1w` does it on its own: when a timed event ends, the next one is created and announced in the group.
 - **Daily reminders** at 09:00 UTC for upcoming timed events (toggle with `!reminders`).
 
 **Friendly bot**
@@ -101,6 +101,7 @@ Everything works in English or Spanish. `Admin` means group admins only.
 | `!create "Title" Slots [YYYY-MM-DD HH:MM Timezone] [--close-and-group Xh]` | **Admin.** Create an event. Standard (`"`) and smart (`“ ”`) quotes both work. The timezone is the organizer's (e.g. `Europe/Madrid`); `--close-and-group` takes `1h`, `30m`, `1h30m`, … |
 | `!reschedule YYYY-MM-DD HH:MM Timezone [--close-and-group Xh]` | **Admin.** Change the date/time of the active event. |
 | `!repeat [Nd\|Nw]` | **Admin.** Recreate the last event 1 week later, or after the period you give (`!repeat 2w`, `!repeat 3d`). |
+| `!autorepeat [Nd\|Nw\|off]` | **Admin to change; anyone can read the setting.** When a timed event ends by itself, create the next one that period later with the same title, slots, time and auto-close, and announce it (`!autorepeat 1w`, `!autorepeat off`). A cancelled or manually concluded event does not repeat. Spanish: `!autorepetir`. |
 | `!resize <slots>` | **Admin.** Change the maximum slots. If the new limit is lower than the number of participants, the last-joined are moved to the front of the waitlist; if higher, people waitlisted by `!join` are promoted. |
 | `!rename "New Title"` | **Admin.** Rename the active event. |
 | `!groups [size]` | **Admin.** Close registrations and draw random groups now (default size 4). Also `!draw`. |
@@ -117,7 +118,7 @@ Everything works in English or Spanish. `Admin` means group admins only.
 
 **Spanish aliases**: `!crear`, `!unirse` (`!unirme`, `!apuntame`, `!entrar`, …), `!espera`, `!salir`
 (`!fuera`, `!quitar`), `!estado`, `!estadisticas`, `!cancelar`, `!concluir`, `!plazas`, `!renombrar`, `!idioma`,
-`!invitar`, `!grupos` (`!sorteo`), `!reprogramar`, `!repetir`, `!recordatorios`, `!ayuda`. English
+`!invitar`, `!grupos` (`!sorteo`), `!reprogramar`, `!repetir`, `!autorepetir`, `!recordatorios`, `!ayuda`. English
 shortcuts such as `!in`, `!out` and `!info` work too.
 
 ### Writing a command
