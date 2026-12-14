@@ -5,7 +5,7 @@ import { t, type Locale, type MessageTemplates } from './i18n.js';
 import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
-import { localToUtc, formatEventDate, formatCountdown, parseOffsetToMinutes, parsePeriodToDays, parsePositiveInt, formatGroups } from './formatters.js';
+import { formatPeriod, localToUtc, formatEventDate, formatCountdown, parseOffsetToMinutes, parsePeriodToDays, parsePositiveInt, formatGroups } from './formatters.js';
 import { buildLeaderboard, rankMarker, STATS_TOP, type LeaderboardRow } from './stats.js';
 import { collectMemberJids, findParticipant, rememberMemberName, resolveMemberName } from './memberNames.js';
 
@@ -116,6 +116,9 @@ export class CommandHandler {
           break;
         case 'repeat':
           await this.handleRepeat(msg, chatId, senderId, args, sock, locale);
+          break;
+        case 'autorepeat':
+          await this.handleAutoRepeat(msg, chatId, senderId, args, sock, locale);
           break;
         case 'reminders':
           await this.handleReminders(msg, chatId, senderId, args, sock, locale);
@@ -233,6 +236,31 @@ export class CommandHandler {
     }
     const result = this.eventService.repeatEvent(chatId, userId, days);
     await this.safeReply(msg, chatId, sock, t(result.locale ?? locale, result.messageKey as any, ...(result.params || [])));
+  }
+
+  private async handleAutoRepeat(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
+    const value = args[0]?.toLowerCase();
+    if (value === undefined) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatStatus', this.autoRepeatPeriod(chatId, locale)));
+    }
+    if (!(await this.isAdmin(chatId, userId, sock))) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'adminOnly'));
+    }
+    if (value === 'off') {
+      this.db.setAutoRepeatDays(chatId, null);
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatOff'));
+    }
+    const days = parsePeriodToDays(value);
+    if (days === null) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatUsage'));
+    }
+    this.db.setAutoRepeatDays(chatId, days);
+    await this.safeReply(msg, chatId, sock, t(locale, 'autoRepeatOn', formatPeriod(days, locale)));
+  }
+
+  private autoRepeatPeriod(chatId: string, locale: Locale): string | null {
+    const days = this.db.getAutoRepeatDays(chatId);
+    return days === null ? null : formatPeriod(days, locale);
   }
 
   private async handleReminders(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {

@@ -1,7 +1,7 @@
-import type { DatabaseManager } from './Database.js';
+import type { DatabaseManager, WhatsAppEvent } from './Database.js';
 import type { EventService } from './EventService.js';
 import { t, type Locale } from './i18n.js';
-import { formatCountdown, formatGroups } from './formatters.js';
+import { formatCountdown, formatEventDate, formatGroups, formatPeriod } from './formatters.js';
 
 /** How long a freed spot waits for its offered person before moving on. */
 export const DEFAULT_PROMOTION_TTL_MS = 8 * 60 * 60_000;
@@ -45,6 +45,24 @@ export class Scheduler {
     }
   }
 
+  /** Recreates a just-concluded event when its chat has auto-repeat on. */
+  private autoRepeat(concluded: WhatsAppEvent, now: number) {
+    const days = this.db.getAutoRepeatDays(concluded.chat_id);
+    if (days === null) return;
+
+    const result = this.eventService.repeatEvent(concluded.chat_id, concluded.created_by, days, now);
+    const next = result.success ? this.db.getActiveEvent(concluded.chat_id) : undefined;
+    if (!next?.event_at || !next.timezone) {
+      console.warn(`Auto-repeat could not create the next "${concluded.title}" for ${concluded.chat_id}: ${result.messageKey}`);
+      return;
+    }
+
+    const locale = result.locale ?? this.getLocale(concluded.chat_id);
+    const dateStr = formatEventDate(next.event_at, next.timezone, locale);
+    this.sendMessage(concluded.chat_id, t(locale, 'eventAutoRepeated', next.title, next.slots, dateStr, formatPeriod(days, locale)))
+      .catch(console.error);
+  }
+
   private tick() {
     const now = this.nowFn();
     this.expirePromotions(now);
@@ -56,50 +74,61 @@ export class Scheduler {
     const todayStr = utcDate.toISOString().slice(0, 10);
 
     for (const event of events) {
-      const locale = this.getLocale(event.chat_id);
-      const msUntilEvent = Date.parse(event.event_at!) - now;
-
-      if (msUntilEvent <= 0) {
-        // Auto-conclude this event by id. Resolving by chat would re-pick the
-        // newest active event, which is not necessarily the expired one.
-        this.eventService.concludeEventById(event.id);
-        this.sendMessage(event.chat_id, t(locale, 'eventConcluded', event.title)).catch(console.error);
-        continue;
+      // One chat's failure must not skip the others, nor take the process down
+      // through the uncaught-exception handler.
+      try {
+        this.processEvent(event, now, isDailyReminderWindow, todayStr);
+      } catch (err) {
+        console.error(`Scheduler failed on event ${event.id} in ${event.chat_id}:`, err);
       }
+    }
+  }
 
-      // Close-and-group trigger
-      if (
-        event.close_and_group_offset_min &&
-        !event.groups_triggered &&
-        msUntilEvent <= event.close_and_group_offset_min * 60_000
-      ) {
-        this.db.setGroupsTriggered(event.id);
-        const groups = this.eventService.makeGroups(event.id);
-        const groupsText = formatGroups(groups, 4, locale, t);
-        const msg = t(locale, 'closedForGroups', event.title) + (groupsText ? `\n\n${groupsText}` : '');
-        this.sendMessage(event.chat_id, msg).catch(console.error);
-        continue;
-      }
+  private processEvent(event: WhatsAppEvent, now: number, isDailyReminderWindow: boolean, todayStr: string) {
+    const locale = this.getLocale(event.chat_id);
+    const msUntilEvent = Date.parse(event.event_at!) - now;
 
-      // Daily reminder at ~09:00 UTC (with dedup to prevent double sends)
-      if (isDailyReminderWindow && this.db.getRemindersEnabled(event.chat_id)) {
-        // Skip reminder once the draw has run or on the event's own UTC day — otherwise
-        // participants get a redundant countdown after registrations are already closed.
-        if (event.groups_triggered) continue;
-        const eventDateStr = event.event_at!.slice(0, 10);
-        if (eventDateStr === todayStr) continue;
+    if (msUntilEvent <= 0) {
+      // Auto-conclude this event by id. Resolving by chat would re-pick the
+      // newest active event, which is not necessarily the expired one.
+      this.eventService.concludeEventById(event.id);
+      this.sendMessage(event.chat_id, t(locale, 'eventConcluded', event.title)).catch(console.error);
+      this.autoRepeat(event, now);
+      return;
+    }
 
-        const lastDate = this.db.getLastReminderDate(event.id);
-        if (lastDate === todayStr) continue;
+    // Close-and-group trigger
+    if (
+      event.close_and_group_offset_min &&
+      !event.groups_triggered &&
+      msUntilEvent <= event.close_and_group_offset_min * 60_000
+    ) {
+      this.db.setGroupsTriggered(event.id);
+      const groups = this.eventService.makeGroups(event.id);
+      const groupsText = formatGroups(groups, 4, locale, t);
+      const msg = t(locale, 'closedForGroups', event.title) + (groupsText ? `\n\n${groupsText}` : '');
+      this.sendMessage(event.chat_id, msg).catch(console.error);
+      return;
+    }
 
-        this.db.setLastReminderDate(event.id, todayStr);
-        const participants = this.db.getParticipants(event.id);
-        const joinedCount = participants.filter(p => p.status === 'joined' || p.status === 'pending_promotion').length;
-        const available = event.slots - joinedCount;
-        const countdown = formatCountdown(msUntilEvent);
-        this.sendMessage(event.chat_id, t(locale, 'reminderMessage', event.title, available, event.slots, countdown))
-          .catch(console.error);
-      }
+    // Daily reminder at ~09:00 UTC (with dedup to prevent double sends)
+    if (isDailyReminderWindow && this.db.getRemindersEnabled(event.chat_id)) {
+      // Skip reminder once the draw has run or on the event's own UTC day — otherwise
+      // participants get a redundant countdown after registrations are already closed.
+      if (event.groups_triggered) return;
+      const eventDateStr = event.event_at!.slice(0, 10);
+      if (eventDateStr === todayStr) return;
+
+      const lastDate = this.db.getLastReminderDate(event.id);
+      if (lastDate === todayStr) return;
+
+      this.db.setLastReminderDate(event.id, todayStr);
+      const participants = this.db.getParticipants(event.id);
+      const joinedCount = participants.filter(p => p.status === 'joined' || p.status === 'pending_promotion').length;
+      const available = event.slots - joinedCount;
+      const countdown = formatCountdown(msUntilEvent);
+      this.sendMessage(event.chat_id, t(locale, 'reminderMessage', event.title, available, event.slots, countdown))
+        .catch(console.error);
     }
   }
 }

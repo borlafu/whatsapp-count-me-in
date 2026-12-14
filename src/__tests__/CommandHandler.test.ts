@@ -1386,6 +1386,83 @@ describe('CommandHandler', () => {
     });
   });
 
+  describe('!autorepeat', () => {
+    const adminSock = () => mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
+    const lastReply = () => mockSock.sendMessage.mock.calls.at(-1)?.[1]?.text as string;
+
+    it('should deny non-admin', async () => {
+      mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: userId, admin: null }] });
+
+      await handler.handleCommand(createMockMsg('!autorepeat 1w'), mockSock);
+
+      expect(db.getAutoRepeatDays(chatId)).toBeNull();
+      expect(lastReply()).toContain('Only group admins');
+    });
+
+    it('turns it on with a period', async () => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg('!autorepeat 2w', true, adminId), mockSock);
+
+      expect(db.getAutoRepeatDays(chatId)).toBe(14);
+      expect(lastReply()).toContain('2 weeks');
+    });
+
+    it('accepts the Spanish alias', async () => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg('!autorepetir 3d', true, adminId), mockSock);
+
+      expect(db.getAutoRepeatDays(chatId)).toBe(3);
+    });
+
+    it('turns it off', async () => {
+      adminSock();
+      db.setAutoRepeatDays(chatId, 7);
+
+      await handler.handleCommand(createMockMsg('!autorepeat off', true, adminId), mockSock);
+
+      expect(db.getAutoRepeatDays(chatId)).toBeNull();
+      expect(lastReply()).toContain('off');
+    });
+
+    it('shows the current setting to anyone, without changing it', async () => {
+      mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: userId, admin: null }] });
+      db.setAutoRepeatDays(chatId, 7);
+
+      await handler.handleCommand(createMockMsg('!autorepeat'), mockSock);
+
+      expect(db.getAutoRepeatDays(chatId)).toBe(7);
+      expect(lastReply()).toContain('1 week');
+    });
+
+    it('says it is off when nothing is set', async () => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg('!autorepeat', true, adminId), mockSock);
+
+      expect(lastReply()).toContain('off');
+    });
+
+    it('rejects an absurdly long period', async () => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg('!autorepeat 100000000d', true, adminId), mockSock);
+
+      expect(db.getAutoRepeatDays(chatId)).toBeNull();
+      expect(lastReply()).toContain('Usage: !autorepeat');
+    });
+
+    it('shows usage on a bad period', async () => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg('!autorepeat banana', true, adminId), mockSock);
+
+      expect(db.getAutoRepeatDays(chatId)).toBeNull();
+      expect(lastReply()).toContain('Usage: !autorepeat');
+    });
+  });
+
   describe('!reminders', () => {
     it('should deny non-admin', async () => {
       mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: userId, admin: null }] });

@@ -142,12 +142,31 @@ export function parseOffsetToMinutes(s: string): number | null {
   return (parseInt(match[1] ?? '0') * 60) + parseInt(match[2] ?? '0');
 }
 
-/** Parses a period like "3d" or "2w" into days. Returns null if invalid. */
+/**
+ * Longest repeat period accepted. Beyond a year a typo like "9999999w" would
+ * schedule an event in the year 193680, and far enough out the date maths
+ * throws "Invalid time value".
+ */
+export const MAX_PERIOD_DAYS = 365;
+
+/** Parses a period like "3d" or "2w" into days. Returns null if invalid or longer than a year. */
 export function parsePeriodToDays(s: string): number | null {
   const match = s.trim().match(/^(\d+)([dw])$/i);
   if (!match) return null;
   const days = Number(match[1]) * (match[2]!.toLowerCase() === 'w' ? 7 : 1);
-  return Number.isSafeInteger(days) && days > 0 ? days : null;
+  return Number.isSafeInteger(days) && days > 0 && days <= MAX_PERIOD_DAYS ? days : null;
+}
+
+const PERIOD_UNITS: Record<Locale, { day: [string, string]; week: [string, string] }> = {
+  en: { day: ['day', 'days'], week: ['week', 'weeks'] },
+  es: { day: ['día', 'días'], week: ['semana', 'semanas'] },
+};
+
+/** "7" becomes "1 week" and "3" becomes "3 days", so "1w" is not shown back as "7 days". */
+export function formatPeriod(days: number, locale: Locale): string {
+  const units = PERIOD_UNITS[locale];
+  const [count, [one, many]] = days % 7 === 0 ? [days / 7, units.week] : [days, units.day];
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

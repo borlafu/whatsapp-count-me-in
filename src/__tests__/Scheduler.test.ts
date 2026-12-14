@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Scheduler } from '../Scheduler.js';
 import { EventService } from '../EventService.js';
 import { DatabaseManager } from '../Database.js';
+import { pinToday } from './clock.js';
 
 describe('Scheduler', () => {
   let db: DatabaseManager;
@@ -409,5 +410,176 @@ describe('Scheduler auto-conclude targets the right event', () => {
     // yield a negative absence gap and skew streaks.
     const rows = db.getParticipationHistory(chatId, userId);
     expect(rows.map(r => r.occurred_at)).toEqual(['2026-04-15T18:00:00.000Z']);
+  });
+});
+
+const AR_EVENT_AT = '2026-01-12T18:00:00.000Z';
+const AR_JUST_AFTER = Date.parse('2026-01-12T18:01:00.000Z');
+const AR_ADMIN = 'admin@s.whatsapp.net';
+
+describe('Scheduler auto-repeat', () => {
+  pinToday();
+
+  const chatId = '12345@g.us';
+  const admin = AR_ADMIN;
+
+  let db: DatabaseManager;
+  let service: EventService;
+  let sendMessage: ReturnType<typeof vi.fn<(chatId: string, text: string, mentions?: string[]) => Promise<void>>>;
+
+  beforeEach(() => {
+    db = new DatabaseManager(':memory:');
+    service = new EventService(db);
+    sendMessage = vi.fn().mockResolvedValue(undefined);
+  });
+
+  function tickAt(nowMs: number) {
+    const scheduler = new Scheduler(db, service, sendMessage, cid => db.getLocale(cid), () => nowMs);
+    scheduler.start();
+    scheduler.stop();
+  }
+
+  const sentTexts = () => sendMessage.mock.calls.map(call => call[1]);
+
+  it('creates the next event when a timed event ends', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC', 60);
+    db.setAutoRepeatDays(chatId, 7);
+
+    tickAt(AR_JUST_AFTER);
+
+    const next = db.getActiveEvent(chatId)!;
+    expect(next.title).toBe('Padel');
+    expect(next.slots).toBe(8);
+    expect(next.event_at).toBe('2026-01-19T18:00:00.000Z');
+    expect(next.close_and_group_offset_min).toBe(60);
+    expect(next.created_by).toBe(admin);
+  });
+
+  it('announces the conclusion first, then the new event', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+
+    tickAt(AR_JUST_AFTER);
+
+    const texts = sentTexts();
+    expect(texts).toHaveLength(2);
+    expect(texts[0]).toContain('concluded');
+    expect(texts[1]).toContain('Padel');
+    expect(texts[1]).toContain('Use !join');
+    expect(texts[1]).toMatch(/repeat/i);
+  });
+
+  it('announces in the language of the chat', () => {
+    db.setLocale(chatId, 'es');
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+
+    tickAt(AR_JUST_AFTER);
+
+    expect(sentTexts()[1]).toContain('Usa !unirse');
+  });
+
+  it('honours a longer period', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 14);
+
+    tickAt(AR_JUST_AFTER);
+
+    expect(db.getActiveEvent(chatId)?.event_at).toBe('2026-01-26T18:00:00.000Z');
+  });
+
+  it('does nothing extra when auto-repeat is off', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+
+    tickAt(AR_JUST_AFTER);
+
+    expect(db.getActiveEvent(chatId)).toBeUndefined();
+    expect(sentTexts()).toHaveLength(1);
+  });
+
+  it('skips past dates after the bot was offline for several periods', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, '2025-12-01T18:00:00.000Z', 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+
+    tickAt(Date.now());
+
+    const next = db.getActiveEvent(chatId)!;
+    expect(Date.parse(next.event_at!)).toBeGreaterThan(Date.now());
+    expect(next.event_at).toBe('2026-01-05T18:00:00.000Z');
+  });
+
+  it('does not repeat an event that was cancelled', () => {
+    const id = db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+    db.cancelEvent(id);
+
+    tickAt(AR_JUST_AFTER);
+
+    expect(db.getActiveEvent(chatId)).toBeUndefined();
+  });
+
+  it('does not repeat an untimed event', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin);
+    db.setAutoRepeatDays(chatId, 7);
+
+    tickAt(AR_JUST_AFTER);
+
+    expect(db.getActiveEvent(chatId)?.title).toBe('Padel');
+    expect(db.getActiveEvent(chatId)?.event_at).toBeNull();
+  });
+
+  it('creates one next event, however often the scheduler ticks', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+
+    tickAt(AR_JUST_AFTER);
+    tickAt(AR_JUST_AFTER + 60_000);
+    tickAt(AR_JUST_AFTER + 120_000);
+
+    expect(db.getActiveEvent(chatId)?.event_at).toBe('2026-01-19T18:00:00.000Z');
+    expect(db.getLastEvent(chatId)?.id).toBe(db.getActiveEvent(chatId)?.id);
+  });
+  it('computes the next date from the scheduler clock, not the wall clock', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+
+    // The scheduler runs seven weeks late while Date.now() is still 2026-01-01.
+    tickAt(Date.parse('2026-03-02T17:00:00.000Z'));
+
+    expect(db.getActiveEvent(chatId)?.event_at).toBe('2026-03-02T18:00:00.000Z');
+  });
+
+  it('announces the next event in weeks, not days', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+
+    tickAt(AR_JUST_AFTER);
+
+    expect(sentTexts()[1]).toContain('1 week');
+  });
+
+  it('keeps ticking the other chats when one repeat throws', () => {
+    const other = '999@g.us';
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.createEvent(other, 'Chess', 4, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(service, 'repeatEvent').mockImplementationOnce(() => { throw new RangeError('Invalid time value'); });
+
+    expect(() => tickAt(AR_JUST_AFTER)).not.toThrow();
+
+    expect(sentTexts().some(text => text.includes('Chess') && text.includes('concluded'))).toBe(true);
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('logs when the next event cannot be created', () => {
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
+    db.setAutoRepeatDays(chatId, 7);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(service, 'repeatEvent').mockReturnValueOnce({ success: false, messageKey: 'activeEventExists' });
+
+    tickAt(AR_JUST_AFTER);
+
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Auto-repeat'));
   });
 });

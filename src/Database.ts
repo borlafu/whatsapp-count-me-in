@@ -50,7 +50,7 @@ export interface ParticipationRow {
  */
 const ATTENDED_STATUSES = ['joined'] as const;
 
-const CURRENT_SCHEMA_VERSION = 6;
+const CURRENT_SCHEMA_VERSION = 7;
 
 export class DatabaseManager {
   private db: Database.Database;
@@ -175,6 +175,15 @@ export class DatabaseManager {
       }
       this.db.prepare(`UPDATE participants SET promoted_at = ? WHERE status = 'pending_promotion'`).run(new Date().toISOString());
     }
+
+    if (version < 7) {
+      // Days between automatic repeats of a chat's timed event; NULL means off.
+      // Column check for the same rollback-then-redeploy reason as above.
+      const settingsColumns = this.db.prepare(`PRAGMA table_info(chat_settings)`).all() as Array<{ name: string }>;
+      if (!settingsColumns.some(c => c.name === 'auto_repeat_days')) {
+        this.db.exec(`ALTER TABLE chat_settings ADD COLUMN auto_repeat_days INTEGER;`);
+      }
+    }
   }
 
   getMemberNames(): [string, string][] {
@@ -245,6 +254,19 @@ export class DatabaseManager {
       `INSERT INTO chat_settings (chat_id, locale, reminders_enabled) VALUES (?, COALESCE((SELECT locale FROM chat_settings WHERE chat_id = ?), 'en'), ?)
        ON CONFLICT(chat_id) DO UPDATE SET reminders_enabled = excluded.reminders_enabled`
     ).run(chatId, chatId, enabled ? 1 : 0);
+  }
+
+  /** Days between automatic repeats of this chat's timed event, or null when off. */
+  getAutoRepeatDays(chatId: string): number | null {
+    const row = this.db.prepare(`SELECT auto_repeat_days FROM chat_settings WHERE chat_id = ?`).get(chatId) as { auto_repeat_days: number | null } | undefined;
+    return row?.auto_repeat_days ?? null;
+  }
+
+  setAutoRepeatDays(chatId: string, days: number | null): void {
+    this.db.prepare(
+      `INSERT INTO chat_settings (chat_id, locale, auto_repeat_days) VALUES (?, COALESCE((SELECT locale FROM chat_settings WHERE chat_id = ?), 'en'), ?)
+       ON CONFLICT(chat_id) DO UPDATE SET auto_repeat_days = excluded.auto_repeat_days`
+    ).run(chatId, chatId, days);
   }
 
   addParticipant(eventId: number | bigint, userId: string, userName: string, status: Participant['status'], invitedBy?: string, invitedByName?: string, joinSource?: 'join' | 'waitlist') {

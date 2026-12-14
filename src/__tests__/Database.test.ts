@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import { DatabaseManager, type Participant } from '../Database.js';
 import fs from 'fs';
@@ -442,5 +442,42 @@ describe('DatabaseManager schema v5 migration', () => {
     dbManager.close();
 
     if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
+  });
+});
+
+const chatId = '12345@g.us';
+
+describe('DatabaseManager auto-repeat setting', () => {
+  let db: DatabaseManager;
+
+  beforeEach(() => {
+    db = new DatabaseManager(':memory:');
+  });
+
+  it('is off by default', () => {
+    expect(db.getAutoRepeatDays(chatId)).toBeNull();
+  });
+
+  it('stores and clears the period', () => {
+    db.setAutoRepeatDays(chatId, 7);
+    expect(db.getAutoRepeatDays(chatId)).toBe(7);
+
+    db.setAutoRepeatDays(chatId, null);
+    expect(db.getAutoRepeatDays(chatId)).toBeNull();
+  });
+
+  it('leaves the language and reminders of the chat alone', () => {
+    db.setLocale(chatId, 'es');
+    db.setRemindersEnabled(chatId, false);
+
+    db.setAutoRepeatDays(chatId, 14);
+
+    expect(db.getLocale(chatId)).toBe('es');
+    expect(db.getRemindersEnabled(chatId)).toBe(false);
+  });
+
+  it('is kept per chat', () => {
+    db.setAutoRepeatDays(chatId, 7);
+    expect(db.getAutoRepeatDays('other@g.us')).toBeNull();
   });
 });

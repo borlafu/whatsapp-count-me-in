@@ -58,8 +58,8 @@ export interface ServiceCheer {
   mentions: string[];
 }
 
-function isPast(isoDate: string): boolean {
-  return Date.parse(isoDate) <= Date.now();
+function isPast(isoDate: string, now: number = Date.now()): boolean {
+  return Date.parse(isoDate) <= now;
 }
 
 /** Guest sign-ups get a synthetic id per invite, so they have no history to read. */
@@ -70,14 +70,14 @@ function isGuestId(userId: string): boolean {
 export class EventService {
   constructor(private db: DatabaseManager) { }
 
-  createEvent(chatId: string, title: string, slots: number, userId: string, eventAt?: string, timezone?: string, closeAndGroupOffsetMin?: number): ServiceResult {
+  createEvent(chatId: string, title: string, slots: number, userId: string, eventAt?: string, timezone?: string, closeAndGroupOffsetMin?: number, now: number = Date.now()): ServiceResult {
     const locale = this.db.getLocale(chatId);
     const existing = this.db.getActiveEvent(chatId);
     if (existing) {
       return { success: false, messageKey: 'activeEventExists', locale };
     }
     // A past date would be auto-concluded by the Scheduler seconds later.
-    if (eventAt && isPast(eventAt)) {
+    if (eventAt && isPast(eventAt, now)) {
       return { success: false, messageKey: 'eventInPast', locale };
     }
 
@@ -95,7 +95,7 @@ export class EventService {
    * latest event is long past, steps forward by the period until the date is
    * upcoming, so a skipped week does not produce an event in the past.
    */
-  repeatEvent(chatId: string, userId: string, days: number): ServiceResult {
+  repeatEvent(chatId: string, userId: string, days: number, now: number = Date.now()): ServiceResult {
     const locale = this.db.getLocale(chatId);
     if (this.db.getActiveEvent(chatId)) {
       return { success: false, messageKey: 'activeEventExists', locale };
@@ -106,10 +106,10 @@ export class EventService {
     }
 
     let eventAt = addDaysLocal(last.event_at, last.timezone, days);
-    while (isPast(eventAt)) {
+    while (isPast(eventAt, now)) {
       eventAt = addDaysLocal(eventAt, last.timezone, days);
     }
-    return this.createEvent(chatId, last.title, last.slots, userId, eventAt, last.timezone, last.close_and_group_offset_min ?? undefined);
+    return this.createEvent(chatId, last.title, last.slots, userId, eventAt, last.timezone, last.close_and_group_offset_min ?? undefined, now);
   }
 
   rescheduleEvent(chatId: string, eventAt: string, timezone: string, closeAndGroupOffsetMin?: number): ServiceResult {
