@@ -36,13 +36,20 @@ together with both `FROM node:` lines in the `Dockerfile` (CI checks they match)
 
 ### After a Node version bump (any `.nvmrc` change)
 
-PM2 needs four extra steps, because nvm installs each exact version into its own prefix: reinstall
-the global binary (`npm install -g pm2@<PM2_VERSION from deploy.yml>`), respawn the daemon on the
-new runtime (`pm2 update`, then `pm2 save`), and regenerate the boot unit (`pm2 startup`) since it
-hardcodes the path of the Node binary that created it. The deploy workflow handles the first two
-on its own. It can only regenerate the boot unit where passwordless sudo is available, so when
-that is missing it logs an `ACTION REQUIRED` line instead of failing: check the deploy log and
-re-run `pm2 startup` by hand, otherwise the next reboot starts PM2 from the old Node path.
+PM2 needs extra steps, because nvm installs each exact version into its own prefix:
+
+1. Reinstall the global binary (`npm install -g pm2@<PM2_VERSION from deploy.yml>`).
+2. Respawn the daemon on the new runtime (`pm2 update`, then `pm2 save`).
+3. Re-register the app. `script: 'node'` is resolved to an absolute path when the app is first
+   registered, and neither `pm2 reload` nor `pm2 update` changes it, so the bot would keep running
+   on the old Node.
+4. Regenerate the boot unit (`pm2 startup`), since it hardcodes the path of the Node binary that
+   created it.
+
+The deploy workflow does 1-3 on its own (it re-registers the app when its binary differs from the
+active Node). It can only do 4 where passwordless sudo is available, so when that is missing it
+logs an `ACTION REQUIRED` line instead of failing: check the deploy log and re-run `pm2 startup` by
+hand, otherwise the next reboot starts PM2 from the old Node path.
 
 ## Before upgrading anything that touches the WhatsApp session
 

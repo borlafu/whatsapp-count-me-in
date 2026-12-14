@@ -103,7 +103,23 @@ jobs:
               fi
             fi
 
-            pm2 reload ecosystem.config.cjs --update-env
+            # `script: 'node'` in ecosystem.config.cjs is resolved to an absolute
+            # path when the app is first registered, and neither `pm2 reload`
+            # nor `pm2 update` (which resurrects from the saved dump) ever
+            # re-resolves it. Without this check the bot keeps running on
+            # whichever Node was active at first registration, however many
+            # times .nvmrc is bumped. When the registered binary is not the
+            # active Node, delete and re-register the app (one restart, the
+            # same as a reload). The jlist output is trimmed to the JSON array
+            # because pm2 prints version-mismatch notices before it.
+            APP_NODE="$(pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s.slice(s.indexOf("[{"))).find(p=>p.name==="whatsapp-count-me-in");if(a)console.log(a.pm2_env.pm_exec_path)}catch{}})')"
+            if [ -n "$APP_NODE" ] && [ "$(readlink -f "$APP_NODE")" != "$(readlink -f "$(command -v node)")" ]; then
+              echo "Re-registering the app on $(node -v) (was: $APP_NODE)"
+              pm2 delete whatsapp-count-me-in
+              pm2 start ecosystem.config.cjs
+            else
+              pm2 reload ecosystem.config.cjs --update-env
+            fi
             pm2 save
             # `pm2 startup` bakes the Node bin path into the systemd unit, so
             # after a Node bump a reboot would launch pm2 with the old binary,
