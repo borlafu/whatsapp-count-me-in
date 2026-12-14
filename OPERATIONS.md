@@ -49,6 +49,13 @@ re-run `pm2 startup` by hand, otherwise the next reboot starts PM2 from the old 
 Back up the `.auth_info_baileys/` folder first (it holds the linked device's keys). Restoring it
 together with the previous image is the reliable rollback.
 
+### Backups
+
+The bot writes a daily copy of `events.db` and `auth.db` to `backups/` (see `BACKUP_KEEP` and
+`BACKUP_DIR` in the README). To restore, stop the bot, put the chosen file back as `events.db` or
+`.auth_info_baileys/auth.db` (delete any `-wal` and `-shm` files next to it first), and start the
+bot. Take your own copy before upgrades that touch the session, as above.
+
 ### Auth storage (`auth.db`)
 
 The session lives in `.auth_info_baileys/auth.db` (SQLite, WAL mode). Older installs used a folder of

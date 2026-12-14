@@ -6,3 +6,5 @@ dist
 *.db
 *.db-journal
 .DS_Store
+backups
+.auth_info_baileys

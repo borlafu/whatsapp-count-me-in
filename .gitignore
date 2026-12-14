@@ -11,3 +11,4 @@ logs/
 .env
 brag-output/
 .claude/worktrees/
+backups/

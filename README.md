@@ -169,6 +169,9 @@ fill in what you need; `pnpm start` and the PM2 setup both load `.env` automatic
 | --- | --- |
 | `WA_PHONE_NUMBER` | Your number in international format, digits only (e.g. `34600111222`). Enables 8-character pairing codes as an alternative to scanning a QR. |
 | `PROMOTION_TIMEOUT_HOURS` | Hours a freed spot waits for the person it was offered to before moving to the next on the waitlist. Default `8`; `0` keeps the spot until they answer. |
+| `BACKUP_KEEP` | Daily backups kept of each database (`events.db` and the WhatsApp session). Default `7`; `0` turns backups off. |
+| `BACKUP_DIR` | Where backups are written. Default `backups/`. |
+| `HEARTBEAT_FILE` | Heartbeat file the Docker healthcheck reads. Default: a file in the system temp folder. |
 | `NOTIFY_TELEGRAM_BOT_TOKEN` / `NOTIFY_TELEGRAM_CHAT_ID` | Sends alerts (and the QR image) through a Telegram bot. |
 | `NOTIFY_SMTP_HOST` / `NOTIFY_SMTP_PORT` / `NOTIFY_SMTP_SECURE` / `NOTIFY_SMTP_USER` / `NOTIFY_SMTP_PASS` / `NOTIFY_EMAIL_FROM` / `NOTIFY_EMAIL_TO` | Sends the same alerts by email over any SMTP server. |
 
@@ -209,6 +212,18 @@ the lowest RAM usage. For production, compile first and start the compiled outpu
 pnpm run build
 node dist/index.js
 ```
+
+### Health and backups
+
+- **Healthcheck.** The Docker image reports `healthy` while the bot's heartbeat (refreshed every 30
+  seconds) is less than 3 minutes old, so a hung process shows as `unhealthy`. It checks that the
+  process is running, not that WhatsApp is connected: connection problems are handled by
+  [Connection recovery](#connection-recovery).
+- **Backups.** Once a day the bot copies `events.db` and the WhatsApp session (`auth.db`) into
+  `backups/`, using SQLite's online backup so the copies are consistent while the bot runs. The
+  newest 7 of each are kept (`BACKUP_KEEP`). The session copy contains the account keys, so the
+  folder is owner-only: treat it like `.auth_info_baileys`. A backup on the same disk does not
+  survive losing the disk, so copy the folder off the machine, and in Docker mount `/app/backups`.
 
 Native PM2 setup, the continuous-deployment workflow and the checklist for bumping Node are in
 [OPERATIONS.md](OPERATIONS.md).

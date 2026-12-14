@@ -7,6 +7,7 @@ import {
   type WASocket,
   type Contact,
 } from '@whiskeysockets/baileys';
+import path from 'node:path';
 import pino from 'pino';
 import { DatabaseManager } from './Database.js';
 import { EventService } from './EventService.js';
@@ -15,10 +16,13 @@ import { rememberMemberName } from './memberNames.js';
 import { Scheduler, DEFAULT_PROMOTION_TTL_MS } from './Scheduler.js';
 import { ConnectionManager } from './connection/ConnectionManager.js';
 import { createAuthStateProvider, type ClosableAuthStateProvider } from './connection/sqliteAuth.js';
+import { startBackupSchedule } from './backup.js';
+import { startHeartbeat } from './heartbeat.js';
 import { createNotifierFromEnv, NotifierConfigError } from './notify/config.js';
 import type { Notifier } from './notify/Notifier.js';
 
 const AUTH_DIR = '.auth_info_baileys';
+const DEFAULT_BACKUP_KEEP = 7;
 const PHONE_NUMBER_PATTERN = /^\d{8,15}$/;
 
 /** Reads WA_PHONE_NUMBER, which enables pairing-code delivery alongside the QR code. */
@@ -51,6 +55,21 @@ function readPromotionTimeoutMs(): number {
   return hours * 3_600_000;
 }
 
+/**
+ * Reads BACKUP_KEEP: how many daily backups of each database to keep.
+ * Unset means 7; 0 turns backups off.
+ */
+function readBackupKeep(): number {
+  const raw = process.env['BACKUP_KEEP']?.trim();
+  if (!raw) return DEFAULT_BACKUP_KEEP;
+  const keep = Number(raw);
+  if (!Number.isInteger(keep) || keep < 0) {
+    console.warn(`BACKUP_KEEP must be a whole number (0 disables); using ${DEFAULT_BACKUP_KEEP}.`);
+    return DEFAULT_BACKUP_KEEP;
+  }
+  return keep;
+}
+
 class WhatsAppBot {
   private db: DatabaseManager;
   private eventService: EventService;
@@ -59,6 +78,8 @@ class WhatsAppBot {
   private scheduler: Scheduler | null = null;
   private connection: ConnectionManager;
   private authState: ClosableAuthStateProvider;
+  private stopHeartbeat: (() => void) | null = null;
+  private stopBackups: (() => void) | null = null;
 
   constructor(private notifier: Notifier, hasRemoteChannels: boolean) {
     this.db = new DatabaseManager();
@@ -80,11 +101,25 @@ class WhatsAppBot {
   }
 
   start(): Promise<void> {
+    this.stopHeartbeat = startHeartbeat();
+    const keep = readBackupKeep();
+    if (keep > 0) {
+      this.stopBackups = startBackupSchedule({
+        targets: [
+          { name: 'events', source: path.join(process.cwd(), 'events.db') },
+          { name: 'auth', source: path.join(AUTH_DIR, 'auth.db') },
+        ],
+        dir: process.env['BACKUP_DIR']?.trim() || 'backups',
+        keep,
+      });
+    }
     return this.connection.start();
   }
 
   /** Closes the socket and both databases so a stop never lands mid-write. */
   async stop(): Promise<void> {
+    this.stopHeartbeat?.();
+    this.stopBackups?.();
     await this.connection.stop();
     this.stopScheduler();
     this.authState.close();
