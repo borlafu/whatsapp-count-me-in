@@ -239,6 +239,43 @@ describe('CommandHandler', () => {
     });
   });
 
+  describe('admin check in groups that address members by LID', () => {
+    const adminLid = '111222333@lid';
+
+    it('recognises an admin whose message carries the phone number while the group lists their LID', async () => {
+      mockSock.groupMetadata.mockResolvedValue({
+        participants: [{ id: adminLid, phoneNumber: adminId, lid: adminLid, admin: 'admin' }],
+      });
+      service.createEvent(chatId, 'Old Name', 5, adminId);
+
+      await handler.handleCommand(createMockMsg('!rename "New Name"', false, adminId), mockSock);
+
+      expect(db.getActiveEvent(chatId)?.title).toBe('New Name');
+    });
+
+    it('recognises an admin whose message carries the LID while the group lists their phone number', async () => {
+      mockSock.groupMetadata.mockResolvedValue({
+        participants: [{ id: adminId, phoneNumber: adminId, lid: adminLid, admin: 'superadmin' }],
+      });
+      service.createEvent(chatId, 'Old Name', 5, adminId);
+
+      await handler.handleCommand(createMockMsg('!rename "New Name"', false, adminLid), mockSock);
+
+      expect(db.getActiveEvent(chatId)?.title).toBe('New Name');
+    });
+
+    it('still refuses a regular member under either id', async () => {
+      mockSock.groupMetadata.mockResolvedValue({
+        participants: [{ id: adminLid, phoneNumber: userId, lid: adminLid, admin: null }],
+      });
+      service.createEvent(chatId, 'Old Name', 5, adminId);
+
+      await handler.handleCommand(createMockMsg('!rename "New Name"', false, userId), mockSock);
+
+      expect(db.getActiveEvent(chatId)?.title).toBe('Old Name');
+    });
+  });
+
   describe('!resize', () => {
     it('should deny non-admin', async () => {
       mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: userId, admin: null }] });

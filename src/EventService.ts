@@ -13,6 +13,13 @@ export interface StatusData {
   timezone: string | undefined;
 }
 
+export interface ExpiredPromotion {
+  chatId: string;
+  eventTitle: string;
+  expired: { userId: string; userName: string };
+  promoted?: { userId: string; userName: string };
+}
+
 export interface ServiceResult {
   success: boolean;
   messageKey: string;
@@ -403,6 +410,28 @@ export class EventService {
     }
 
     return result;
+  }
+
+  /**
+   * Takes back every freed spot that has gone unanswered for `ttlMs` and offers
+   * it to the next person on the waitlist, if there is one.
+   *
+   * Silence used to keep the spot for good, which let someone who never reads
+   * the chat block a slot until the event ended.
+   */
+  expireStalePromotions(nowMs: number, ttlMs: number): ExpiredPromotion[] {
+    const stale = this.db.getStalePromotions(new Date(nowMs - ttlMs).toISOString());
+    return stale.map(row => {
+      this.db.withdrawParticipant(row.event_id, row.user_id);
+      const next = this.db.getNextInWaitlist(row.event_id);
+      if (next) this.db.updateParticipantStatus(row.event_id, next.user_id, 'pending_promotion', new Date(nowMs));
+      return {
+        chatId: row.chat_id,
+        eventTitle: row.event_title,
+        expired: { userId: row.user_id, userName: row.user_name },
+        ...(next ? { promoted: { userId: next.user_id, userName: next.user_name } } : {}),
+      };
+    });
   }
 
   renameEvent(chatId: string, newTitle: string): ServiceResult {

@@ -131,7 +131,7 @@ export class CommandHandler {
     if (!chatId.endsWith('@g.us')) return true;
     try {
       const metadata = await sock.groupMetadata(chatId);
-      const participant = metadata.participants.find(p => p.id === userId);
+      const participant = findParticipant(metadata.participants, userId);
       return !!(participant && (participant.admin === 'admin' || participant.admin === 'superadmin'));
     } catch (e) {
       return false;
