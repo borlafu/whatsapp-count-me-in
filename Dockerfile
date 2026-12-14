@@ -60,4 +60,4 @@ COPY --from=builder /app/dist ./dist
 # The bot refreshes a heartbeat file every 30s; the check fails once it is 3 minutes stale.
 HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \
   CMD ["node", "dist/healthcheck.js"]
-CMD ["node", "dist/index.js"]
+CMD ["node", "--max-semi-space-size=1", "dist/index.js"]

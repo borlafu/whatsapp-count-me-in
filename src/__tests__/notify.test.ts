@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CompositeNotifier } from '../notify/CompositeNotifier.js';
 import { TelegramNotifier } from '../notify/TelegramNotifier.js';
 import { ConsoleNotifier } from '../notify/ConsoleNotifier.js';
-import { EmailNotifier, type MailTransport, type SmtpConfig } from '../notify/EmailNotifier.js';
 import { createNotifierFromEnv, NotifierConfigError } from '../notify/config.js';
 import type { Alert, Notifier } from '../notify/Notifier.js';
 
@@ -346,81 +345,6 @@ describe('TelegramNotifier', () => {
   });
 });
 
-describe('EmailNotifier', () => {
-  const config: SmtpConfig = {
-    host: 'smtp.example.com',
-    port: 587,
-    secure: false,
-    from: 'bot@example.com',
-    to: 'me@example.com',
-  };
-
-  beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('sends subject, body, and attachment', async () => {
-    const transport: MailTransport = { sendMail: vi.fn(async () => ({})) };
-
-    await new EmailNotifier(config, transport).send(alertWithPng);
-
-    expect(transport.sendMail).toHaveBeenCalledWith({
-      from: 'bot@example.com',
-      to: 'me@example.com',
-      subject: 'Subject',
-      text: 'Body line',
-      attachments: [{ filename: 'qr.png', content: alertWithPng.attachment!.data, contentType: 'image/png' }],
-    });
-  });
-
-  it('omits attachments when there is none', async () => {
-    const transport: MailTransport = { sendMail: vi.fn(async () => ({})) };
-
-    await new EmailNotifier(config, transport).send(alert);
-
-    const options = (transport.sendMail as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]![0];
-    expect(options).not.toHaveProperty('attachments');
-  });
-
-  it('mails a keyed alert once, as its brief and without the QR image', async () => {
-    const transport: MailTransport = { sendMail: vi.fn(async () => ({})) };
-    const notifier = new EmailNotifier(config, transport);
-    const keyed = { ...alertWithPng, replaceKey: 'pairing:1', brief: 'Brief text' };
-
-    await notifier.send(keyed);
-    await notifier.send({ ...keyed, body: 'Newer body' });
-
-    const calls = (transport.sendMail as unknown as { mock: { calls: Array<[Record<string, unknown>]> } }).mock.calls;
-    expect(calls).toHaveLength(1);
-    expect(calls[0]![0]['text']).toBe('Brief text');
-    expect(calls[0]![0]).not.toHaveProperty('attachments');
-  });
-
-  it('mails again for a new key, and retries a key whose send failed', async () => {
-    const sendMail = vi.fn()
-      .mockRejectedValueOnce(new Error('421 try later'))
-      .mockResolvedValue({});
-    const notifier = new EmailNotifier(config, { sendMail });
-
-    await notifier.send({ ...alert, replaceKey: 'pairing:1' });
-    await notifier.send({ ...alert, replaceKey: 'pairing:1' });
-    await notifier.send({ ...alert, replaceKey: 'pairing:2' });
-
-    expect(sendMail).toHaveBeenCalledTimes(3);
-  });
-
-  it('logs and swallows SMTP failures', async () => {
-    const transport: MailTransport = { sendMail: vi.fn(async () => { throw new Error('535 auth failed'); }) };
-
-    await expect(new EmailNotifier(config, transport).send(alert)).resolves.toBeUndefined();
-    expect(console.error).toHaveBeenCalled();
-  });
-});
-
 describe('createNotifierFromEnv', () => {
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -446,92 +370,40 @@ describe('createNotifierFromEnv', () => {
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Pairing code: ABCD'));
   });
 
-  it('reports remote channels when both are configured', () => {
+  it('reports a remote channel when Telegram is configured', () => {
     const { notifier, hasRemoteChannels } = createNotifierFromEnv({
       NOTIFY_TELEGRAM_BOT_TOKEN: 'TOKEN',
       NOTIFY_TELEGRAM_CHAT_ID: '42',
-      NOTIFY_SMTP_HOST: 'smtp.example.com',
-      NOTIFY_EMAIL_FROM: 'bot@example.com',
-      NOTIFY_EMAIL_TO: 'me@example.com',
     });
     expect(notifier).toBeInstanceOf(CompositeNotifier);
     expect(hasRemoteChannels).toBe(true);
     expect(console.warn).not.toHaveBeenCalled();
   });
 
-  it('accepts a Telegram-only setup copied from .env.example', () => {
-    // .env.example ships PORT and SECURE pre-filled; they must not count as
-    // "email was configured", or the bot would refuse to start.
+  it('warns that leftover SMTP settings are ignored, without failing to start', () => {
     const { hasRemoteChannels } = createNotifierFromEnv({
-      WA_PHONE_NUMBER: '34600111222',
       NOTIFY_TELEGRAM_BOT_TOKEN: 'TOKEN',
       NOTIFY_TELEGRAM_CHAT_ID: '42',
-      NOTIFY_SMTP_PORT: '587',
-      NOTIFY_SMTP_SECURE: 'false',
-      NOTIFY_SMTP_HOST: '',
-      NOTIFY_EMAIL_FROM: '',
-      NOTIFY_EMAIL_TO: '',
+      NOTIFY_SMTP_HOST: 'smtp.example.com',
+      NOTIFY_EMAIL_TO: 'me@example.com',
     });
     expect(hasRemoteChannels).toBe(true);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Email alerts were removed'));
   });
 
-  it('accepts an untouched .env.example with no channel at all', () => {
-    expect(() => createNotifierFromEnv({ NOTIFY_SMTP_PORT: '587', NOTIFY_SMTP_SECURE: 'false' }))
-      .not.toThrow();
-  });
-
-  it('rejects an SMTP user without a password', () => {
-    expect(() =>
-      createNotifierFromEnv({
-        NOTIFY_SMTP_HOST: 'smtp.example.com',
-        NOTIFY_SMTP_USER: 'bot@example.com',
-        NOTIFY_EMAIL_FROM: 'bot@example.com',
-        NOTIFY_EMAIL_TO: 'me@example.com',
-      }),
-    ).toThrow(/Missing: NOTIFY_SMTP_PASS/);
-  });
-
-  it.each(['TRUE', '1', 'yes', 'on'])('accepts %s as a secure flag', value => {
-    expect(() =>
-      createNotifierFromEnv({
-        NOTIFY_SMTP_HOST: 'smtp.example.com',
-        NOTIFY_SMTP_SECURE: value,
-        NOTIFY_EMAIL_FROM: 'bot@example.com',
-        NOTIFY_EMAIL_TO: 'me@example.com',
-      }),
-    ).not.toThrow();
-  });
-
-  it('rejects an unrecognised secure flag rather than silently using plaintext', () => {
-    expect(() =>
-      createNotifierFromEnv({
-        NOTIFY_SMTP_HOST: 'smtp.example.com',
-        NOTIFY_SMTP_SECURE: 'ssl',
-        NOTIFY_EMAIL_FROM: 'bot@example.com',
-        NOTIFY_EMAIL_TO: 'me@example.com',
-      }),
-    ).toThrow(NotifierConfigError);
+  it('does not warn about email when no SMTP setting carries a value', () => {
+    createNotifierFromEnv({
+      NOTIFY_TELEGRAM_BOT_TOKEN: 'TOKEN',
+      NOTIFY_TELEGRAM_CHAT_ID: '42',
+      NOTIFY_SMTP_HOST: '',
+      NOTIFY_EMAIL_TO: '  ',
+    });
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
   it('rejects a half-configured Telegram channel', () => {
     expect(() => createNotifierFromEnv({ NOTIFY_TELEGRAM_BOT_TOKEN: 'TOKEN' }))
       .toThrow(NotifierConfigError);
-  });
-
-  it('rejects a half-configured email channel', () => {
-    expect(() => createNotifierFromEnv({ NOTIFY_SMTP_HOST: 'smtp.example.com' }))
-      .toThrow(/Missing: NOTIFY_EMAIL_FROM, NOTIFY_EMAIL_TO/);
-  });
-
-  it('rejects an invalid SMTP port', () => {
-    expect(() =>
-      createNotifierFromEnv({
-        NOTIFY_SMTP_HOST: 'smtp.example.com',
-        NOTIFY_SMTP_PORT: 'not-a-port',
-        NOTIFY_EMAIL_FROM: 'bot@example.com',
-        NOTIFY_EMAIL_TO: 'me@example.com',
-      }),
-    ).toThrow(/valid port number/);
   });
 
   it('ignores whitespace-only values', () => {

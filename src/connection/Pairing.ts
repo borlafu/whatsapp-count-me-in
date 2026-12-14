@@ -40,7 +40,7 @@ const RESOLUTIONS: Record<PairingOutcome, AlertResolution> = {
  * window ends that message is rewritten with the outcome.
  */
 export interface PairingOptions {
-  /** Whether Telegram or email will carry the QR image as well. */
+  /** Whether Telegram will carry the QR image as well. */
   hasRemoteChannels: boolean;
 }
 
@@ -116,7 +116,6 @@ export class Pairing {
     await this.notifier.send({
       subject: ALERT_SUBJECT,
       body: this.buildBody(),
-      brief: this.buildBrief(),
       replaceKey: this.replaceKey(),
       ...(this.pairingCode ? { copyText: this.pairingCode } : {}),
       ...(png ? { attachment: { filename: 'whatsapp-qr.png', mime: 'image/png', data: png } } : {}),
@@ -167,20 +166,6 @@ export class Pairing {
       ...steps,
       '',
       'Codes rotate; this alert is refreshed with the latest code and QR until the bot is linked.',
-    ].join('\n');
-  }
-
-  /** For channels that deliver once and cannot be updated (email): no code, it would be stale. */
-  private buildBrief(): string {
-    return [
-      ...this.lossLines(),
-      'The bot must be linked to your WhatsApp account again. Re-link it manually:',
-      'WhatsApp > Settings > Linked devices > Link a device, then either scan the QR code',
-      'or choose "Link with phone number instead" and enter the pairing code.',
-      'Both are delivered to Telegram (if configured) and printed in the server logs;',
-      'they rotate about every 3 minutes.',
-      '',
-      'You will get one more email once the bot is back online.',
     ].join('\n');
   }
 
