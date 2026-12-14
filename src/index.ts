@@ -1,6 +1,5 @@
 import {
   makeWASocket,
-  useMultiFileAuthState,
   fetchLatestWaWebVersion,
   jidNormalizedUser,
   type AuthenticationState,
@@ -15,7 +14,7 @@ import { CommandHandler } from './CommandHandler.js';
 import { rememberMemberName } from './memberNames.js';
 import { Scheduler } from './Scheduler.js';
 import { ConnectionManager } from './connection/ConnectionManager.js';
-import { wipeAuthState } from './connection/authState.js';
+import { createAuthStateProvider, type ClosableAuthStateProvider } from './connection/sqliteAuth.js';
 import { createNotifierFromEnv, NotifierConfigError } from './notify/config.js';
 import type { Notifier } from './notify/Notifier.js';
 
@@ -44,6 +43,7 @@ class WhatsAppBot {
   private contactNames: Map<string, string>;
   private scheduler: Scheduler | null = null;
   private connection: ConnectionManager;
+  private authState: ClosableAuthStateProvider;
 
   constructor(private notifier: Notifier, hasRemoteChannels: boolean) {
     this.db = new DatabaseManager();
@@ -51,11 +51,9 @@ class WhatsAppBot {
     this.eventService = new EventService(this.db);
     this.commandHandler = new CommandHandler(this.eventService, this.db, this.contactNames);
 
+    this.authState = createAuthStateProvider(AUTH_DIR, this.notifier);
     this.connection = new ConnectionManager({
-      authState: {
-        load: () => useMultiFileAuthState(AUTH_DIR),
-        wipe: () => wipeAuthState(AUTH_DIR),
-      },
+      authState: this.authState,
       createSocket: state => this.createSocket(state),
       wireAppEvents: sock => this.wireAppEvents(sock),
       onOpen: sock => this.startScheduler(sock),
@@ -68,6 +66,14 @@ class WhatsAppBot {
 
   start(): Promise<void> {
     return this.connection.start();
+  }
+
+  /** Closes the socket and both databases so a stop never lands mid-write. */
+  async stop(): Promise<void> {
+    await this.connection.stop();
+    this.stopScheduler();
+    this.authState.close();
+    this.db.close();
   }
 
   private async createSocket(auth: AuthenticationState): Promise<WASocket> {
@@ -167,6 +173,22 @@ try {
 installCrashHandlers(notifier);
 
 const bot = new WhatsAppBot(notifier, hasRemoteChannels);
+
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+let isShuttingDown = false;
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`${signal} received, shutting down.`);
+    // A hung socket close must not keep `docker stop` waiting for its SIGKILL.
+    setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
+    bot.stop().then(
+      () => process.exit(0),
+      err => { console.error('Error during shutdown:', err); process.exit(1); },
+    );
+  });
+}
 bot.start().catch(err => {
   console.error('Unexpected error during startup:', err);
   process.exit(1);
