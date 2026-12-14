@@ -63,6 +63,11 @@ export interface MessageTemplates {
 
   // Status
   statusUsage: () => string;
+  statsUsage: () => string;
+  statsEmpty: () => string;
+  statsHeader: (total: number) => string;
+  statsRow: (marker: string, name: string, attended: number, total: number, streak: number) => string;
+  statsYou: (rank: number, attended: number, total: number, streak: number) => string;
   noActiveEventStatus: () => string;
   statusHeader: (title: string) => string;
   statusSlots: (joined: number, total: number) => string;
@@ -168,6 +173,11 @@ const messages: Record<Locale, MessageTemplates> = {
     renameUsage: () => 'Usage: !rename "New Title"',
     eventRenamed: (oldTitle, newTitle) => `✅ Event renamed from "${oldTitle}" to "${newTitle}".`,
     statusUsage: () => 'Usage: !status — no arguments.',
+    statsUsage: () => 'Usage: !stats — no arguments.',
+    statsEmpty: () => 'No finished events with a date yet. Stats count scheduled events once they are over.',
+    statsHeader: (total) => `📊 *Attendance* — ${total} finished ${total === 1 ? 'event' : 'events'}`,
+    statsRow: (marker, name, attended, total, streak) => `${marker} ${name} — ${attended}/${total}${streak >= 2 ? ` · 🔥 ${streak}` : ''}`,
+    statsYou: (rank, attended, total, streak) => `👤 You: #${rank} — ${attended}/${total}${streak >= 2 ? ` · 🔥 ${streak}` : ''}`,
     noActiveEventStatus: () => 'No active event.',
     statusHeader: (title) => `📊 *${title}*`,
     statusSlots: (joined, total) => `Slots: ${joined}/${total}`,
@@ -214,6 +224,7 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!waitlist*  — Join the waitlist directly\n` +
       `*!leave [number | name | @member]*  — Withdraw yourself, your guest, or (as admin) anyone\n` +
       `*!status*  — View event status & participants\n` +
+      `*!stats*  — Attendance leaderboard for this group\n` +
       `*!invite "Name"*  — Invite a guest by name\n` +
       `*!resize <slots>*  — Update max slots (admin only)\n` +
       `*!rename "New Title"*  — Rename the active event (admin only)\n` +
@@ -272,6 +283,11 @@ const messages: Record<Locale, MessageTemplates> = {
     renameUsage: () => 'Uso: !renombrar "Nuevo Título"',
     eventRenamed: (oldTitle, newTitle) => `✅ Evento renombrado de "${oldTitle}" a "${newTitle}".`,
     statusUsage: () => 'Uso: !estado — sin argumentos.',
+    statsUsage: () => 'Uso: !estadisticas — sin argumentos.',
+    statsEmpty: () => 'Aún no hay eventos finalizados con fecha. Las estadísticas cuentan los eventos programados cuando terminan.',
+    statsHeader: (total) => `📊 *Asistencia* — ${total} ${total === 1 ? 'evento finalizado' : 'eventos finalizados'}`,
+    statsRow: (marker, name, attended, total, streak) => `${marker} ${name} — ${attended}/${total}${streak >= 2 ? ` · 🔥 ${streak}` : ''}`,
+    statsYou: (rank, attended, total, streak) => `👤 Tú: #${rank} — ${attended}/${total}${streak >= 2 ? ` · 🔥 ${streak}` : ''}`,
     noActiveEventStatus: () => 'No hay ningún evento activo.',
     statusHeader: (title) => `📊 *${title}*`,
     statusSlots: (joined, total) => `Plazas: ${joined}/${total}`,
@@ -318,6 +334,7 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!espera*  — Unirse a la lista de espera\n` +
       `*!salir [número | nombre | @miembro]*  — Retirarte tú, a tus invitados o (como admin) a cualquiera\n` +
       `*!estado*  — Ver estado y participantes\n` +
+      `*!estadisticas*  — Clasificación de asistencia del grupo\n` +
       `*!invitar "Nombre"*  — Invitar a un externo por nombre\n` +
       `*!plazas <plazas>*  — Actualizar plazas máximas (solo admins)\n` +
       `*!renombrar "Nuevo Título"*  — Renombrar el evento activo (solo admins)\n` +

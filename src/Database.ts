@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import type { AttendanceRow } from './stats.js';
 import path from 'path';
 import type { Locale } from './i18n.js';
 
@@ -385,6 +386,33 @@ export class DatabaseManager {
         AND e.event_at IS NOT NULL
       ORDER BY e.event_at ASC, e.id ASC
     `).all(userId, ...ATTENDED_STATUSES, chatId) as ParticipationRow[];
+  }
+
+  /**
+   * What the stats leaderboard needs for one group: its finished, dated events
+   * oldest first (the same definition of history the streaks use) and every
+   * confirmed spot in them. Guests are left out: they have no history of their own.
+   */
+  getAttendanceStats(chatId: string): { events: Array<{ id: number; occurred_at: string }>; attendance: AttendanceRow[] } {
+    const events = this.db.prepare(`
+      SELECT id, event_at AS occurred_at
+      FROM events
+      WHERE chat_id = ? AND status = 'concluded' AND event_at IS NOT NULL
+      ORDER BY event_at ASC, id ASC
+    `).all(chatId) as Array<{ id: number; occurred_at: string }>;
+
+    const attendedPlaceholders = ATTENDED_STATUSES.map(() => '?').join(', ');
+    const attendance = this.db.prepare(`
+      SELECT p.event_id AS event_id, p.user_id AS user_id, p.user_name AS user_name
+      FROM participants p
+      JOIN events e ON e.id = p.event_id
+      WHERE e.chat_id = ? AND e.status = 'concluded' AND e.event_at IS NOT NULL
+        AND p.status IN (${attendedPlaceholders})
+        AND p.user_id NOT LIKE 'guest:%'
+      ORDER BY e.event_at ASC, e.id ASC, p.id ASC
+    `).all(chatId, ...ATTENDED_STATUSES) as AttendanceRow[];
+
+    return { events, attendance };
   }
 
   clearDatabase() {
