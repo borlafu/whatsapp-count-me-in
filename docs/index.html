@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WhatsApp Count Me In — Lightweight Event Sign-Up Bot for WhatsApp Groups</title>
-  <meta name="description" content="A super-lightweight WhatsApp bot for managing event sign-ups and waitlists in groups. Open source, runs on less than 100 MB RAM, deploys in 60 seconds.">
+  <meta name="description" content="A super-lightweight WhatsApp bot for managing event sign-ups and waitlists in groups. Open source, runs on less than 150 MB RAM, deploys in 60 seconds.">
   <meta name="keywords" content="WhatsApp bot, event management, sign-up bot, waitlist, open source, lightweight">
   <meta name="author" content="borlafu">
   <meta property="og:title" content="WhatsApp Count Me In">
@@ -102,10 +102,11 @@
       --color-bg-terminal: oklch(0.14 0.008 260);
       --color-text-primary: oklch(0.18 0.01 260);
       --color-text-secondary: oklch(0.45 0.01 260);
-      --color-text-muted: oklch(0.58 0.01 260);
-      --color-accent: oklch(0.52 0.14 180);
-      --color-accent-hover: oklch(0.46 0.14 180);
-      --color-accent-subtle: oklch(0.52 0.14 180 / 0.1);
+      --color-text-muted: oklch(0.5 0.01 260);
+      --color-accent: oklch(0.47 0.14 180);
+      --color-on-accent: oklch(1 0 0);
+      --color-accent-hover: oklch(0.41 0.14 180);
+      --color-accent-subtle: oklch(0.47 0.14 180 / 0.1);
       --color-border: oklch(0.85 0.005 260);
       --color-border-subtle: oklch(0.9 0.005 260);
       --color-code-green: oklch(0.72 0.14 155);
@@ -122,10 +123,11 @@
         --color-bg-terminal: oklch(0.14 0.008 260);
         --color-text-primary: oklch(0.18 0.01 260);
         --color-text-secondary: oklch(0.45 0.01 260);
-        --color-text-muted: oklch(0.58 0.01 260);
-        --color-accent: oklch(0.52 0.14 180);
-        --color-accent-hover: oklch(0.46 0.14 180);
-        --color-accent-subtle: oklch(0.52 0.14 180 / 0.1);
+        --color-text-muted: oklch(0.5 0.01 260);
+        --color-accent: oklch(0.47 0.14 180);
+      --color-on-accent: oklch(1 0 0);
+        --color-accent-hover: oklch(0.41 0.14 180);
+        --color-accent-subtle: oklch(0.47 0.14 180 / 0.1);
         --color-border: oklch(0.85 0.005 260);
         --color-border-subtle: oklch(0.9 0.005 260);
         --color-code-green: oklch(0.72 0.14 155);
@@ -378,7 +380,7 @@
       font-family: 'Satoshi', sans-serif;
       font-size: var(--text-sm);
       font-weight: 600;
-      color: oklch(0.13 0.01 260);
+      color: var(--color-on-accent, oklch(0.13 0.01 260));
       background: var(--color-accent);
       padding: var(--space-3) var(--space-6);
       border-radius: var(--radius-sm);
@@ -907,7 +909,7 @@
         <h1><span class="hero-gradient-text">Event sign-ups</span> for WhatsApp groups, without the chaos</h1>
 
         <p class="hero-tagline">
-          A bot that handles RSVPs, waitlists, scheduling, team generation, and guest invites in your WhatsApp group — running on less than 100 MB of RAM.
+          A bot that handles RSVPs, waitlists, scheduling, team generation, and guest invites in your WhatsApp group — running on less than 150 MB of RAM.
         </p>
 
         <div class="hero-actions">
@@ -927,7 +929,7 @@
 
         <div class="hero-meta">
           <div class="hero-stat">
-            <span class="hero-stat-value">&lt; 100 MB</span>
+            <span class="hero-stat-value">&lt; 150 MB</span>
             <span class="hero-stat-label">RAM Usage</span>
           </div>
           <div class="hero-stat">
@@ -967,7 +969,7 @@
             </div>
             <h3 class="feature-title">Slot management with automatic waitlist promotion</h3>
             <p class="feature-desc">
-              Admins create an event with a fixed number of slots using <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!create "Friday Soccer" 12</code>. Members join with <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!join</code> — once the event fills up, everyone else is added to the waitlist. When someone drops out, the first person on the waitlist is automatically promoted and notified.
+              Admins create an event with a fixed number of slots using <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!create "Friday Soccer" 12</code>. Members join with <code style="font-family:'JetBrains Mono',monospace;font-size:0.85em;background:var(--color-accent-subtle);padding:2px 6px;border-radius:4px;">!join</code> — once the event fills up, everyone else is added to the waitlist. When someone drops out, the first person on the waitlist is automatically promoted and notified. If they do not confirm within 8 hours, the spot passes to the next person.
               No manual shuffling, no missed messages.
             </p>
           </article>
@@ -1029,7 +1031,7 @@
             </div>
             <h3 class="feature-title">Lightweight engine</h3>
             <p class="feature-desc">
-              Built on Baileys (no Chromium, no Puppeteer) with SQLite via better-sqlite3. Runs comfortably on a 1 GB VPS. Ships as a single Docker image of about 90 MB.
+              Built on Baileys (no Chromium, no Puppeteer) with SQLite via better-sqlite3. Runs comfortably on a 1 GB VPS. Ships as a single Docker image of about 90 MB, with daily SQLite backups of the data and the session and a Docker healthcheck built in.
             </p>
           </article>
         </div>

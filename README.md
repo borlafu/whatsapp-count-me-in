@@ -87,7 +87,8 @@ Bot (an hour before kick-off):
 
 **Operations**
 
-- **Low profile**: designed for a 1 GB machine and typically under 100 MB of RAM; the Docker image is about 90 MB.
+- **Low profile**: designed for a 1 GB machine and, in production, under 150 MB of RAM; the Docker image is about 90 MB.
+- **Backups and health**: a daily SQLite backup of the events and the WhatsApp session (the newest 7 are kept), a Docker healthcheck, and a clean shutdown on `docker stop`.
 - **Self-healing connection**: transient drops reconnect with exponential backoff. When the session is unusable (logged out, replaced by another WhatsApp Web session, corrupted credentials) the bot resets its credentials and starts a new pairing session on its own.
 - **Re-link alerts**: the pairing code and QR code go to Telegram, plus an alert when the bot has been offline for more than five minutes and another when it recovers. On Telegram the code comes with a one-tap copy button, and rotating codes update a single message.
 
@@ -111,11 +112,11 @@ Everything works in English or Spanish. `Admin` means group admins only.
 | `!invite "Guest Name"` / `!invite @member …` | Sign up a guest, or the members you mention exactly as if they had sent `!join`. Any member can do this. |
 | `!leave [index \| name \| @member]` | Withdraw. With no argument it withdraws you; otherwise whoever you name (a `!status` number, a name, an @mention). You can remove yourself and your own guests; admins can remove anyone. A name matching more than one person is refused so nothing is removed by accident. |
 | `!status` | List participants and the waitlist, with a countdown for scheduled events. |
-| `!stats` | Attendance leaderboard for the group: top five by finished events attended, with current streaks, plus your own place. Only scheduled events that have finished count. Spanish: `!estadisticas`. |
+| `!stats` | Attendance leaderboard for the group: top five by finished events attended, with current streaks, plus your own place. Only scheduled events that have finished count. Also `!ranking` and `!leaderboard`; Spanish: `!estadisticas`, `!clasificacion`. |
 | `!help` | Show the command list. |
 
 **Spanish aliases**: `!crear`, `!unirse` (`!unirme`, `!apuntame`, `!entrar`, …), `!espera`, `!salir`
-(`!fuera`, `!quitar`), `!estado`, `!cancelar`, `!concluir`, `!plazas`, `!renombrar`, `!idioma`,
+(`!fuera`, `!quitar`), `!estado`, `!estadisticas`, `!cancelar`, `!concluir`, `!plazas`, `!renombrar`, `!idioma`,
 `!invitar`, `!grupos` (`!sorteo`), `!reprogramar`, `!repetir`, `!recordatorios`, `!ayuda`. English
 shortcuts such as `!in`, `!out` and `!info` work too.
 
@@ -153,6 +154,7 @@ Requires Docker, or Node.js 26+ and pnpm (see [Development](#development)).
      borlafu/whatsapp-count-me-in
    ```
 
+   Add `-v $(pwd)/backups:/app/backups:z` to keep the daily backups outside the container.
    Drop `--env-file .env` if you don't want alerts. The auth folder must be a mounted volume, or
    the session (and self-healing) will not survive a container restart.
 
