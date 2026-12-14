@@ -34,6 +34,14 @@ export interface Participant {
   promoted_at?: string | null;
 }
 
+/**
+ * Whether a status occupies one of the event's slots. A pending promotion
+ * still holds the spot it was offered, so it counts like a confirmed join.
+ */
+export function holdsSpot(status: Participant['status']): boolean {
+  return status === 'joined' || status === 'pending_promotion';
+}
+
 /** One past event in a group, flagged with whether a given user attended it. */
 export interface ParticipationRow {
   id: number;

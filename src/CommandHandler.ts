@@ -1,6 +1,6 @@
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
-import type { DatabaseManager } from './Database.js';
+import { holdsSpot, type DatabaseManager } from './Database.js';
 import { renderMessage, t, type Locale, type MessageTemplates } from './i18n.js';
 import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
@@ -503,7 +503,7 @@ export class CommandHandler {
       return await this.replyResult(msg, chatId, sock, result, locale);
     }
     const data = result.data!;
-    const joined = data.participants.filter((p: any) => p.status === 'joined' || p.status === 'pending_promotion');
+    const joined = data.participants.filter((p: any) => holdsSpot(p.status));
     const waitlisted = data.participants.filter((p: any) => p.status === 'waitlisted');
 
     let text = `${t(locale, 'statusHeader', data.title)}\n`;

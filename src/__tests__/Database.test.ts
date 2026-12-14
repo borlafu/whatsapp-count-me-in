@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import { DatabaseManager, type Participant } from '../Database.js';
+import { DatabaseManager, holdsSpot, type Participant } from '../Database.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -479,5 +479,15 @@ describe('DatabaseManager auto-repeat setting', () => {
   it('is kept per chat', () => {
     db.setAutoRepeatDays(chatId, 7);
     expect(db.getAutoRepeatDays('other@g.us')).toBeNull();
+  });
+});
+
+describe('holdsSpot', () => {
+  it.each(['joined', 'pending_promotion'] as const)('is true for %s', status => {
+    expect(holdsSpot(status)).toBe(true);
+  });
+
+  it.each(['waitlisted', 'withdrawn'] as const)('is false for %s', status => {
+    expect(holdsSpot(status)).toBe(false);
   });
 });
