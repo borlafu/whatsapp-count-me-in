@@ -3,12 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { Scheduler } from '../Scheduler.js';
+import { Scheduler, DEFAULT_PROMOTION_TTL_MS } from '../Scheduler.js';
 import { EventService } from '../EventService.js';
 import { DatabaseManager } from '../Database.js';
 
 const HOUR_MS = 3_600_000;
-const TTL_MS = 24 * HOUR_MS;
+const TTL_MS = DEFAULT_PROMOTION_TTL_MS;
 
 const chatId = '12345@g.us';
 const admin = 'admin@s.whatsapp.net';
@@ -17,6 +17,10 @@ const bob = 'bob@s.whatsapp.net';
 const carol = 'carol@s.whatsapp.net';
 
 describe('waitlist promotion timeout', () => {
+  it('defaults to 8 hours', () => {
+    expect(DEFAULT_PROMOTION_TTL_MS).toBe(8 * HOUR_MS);
+  });
+
   let db: DatabaseManager;
   let service: EventService;
   let sendMessage: ReturnType<typeof vi.fn<(chatId: string, text: string, mentions?: string[]) => Promise<void>>>;

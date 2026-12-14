@@ -4,7 +4,7 @@ import { t, type Locale } from './i18n.js';
 import { formatCountdown, formatGroups } from './formatters.js';
 
 /** How long a freed spot waits for its offered person before moving on. */
-export const DEFAULT_PROMOTION_TTL_MS = 24 * 60 * 60_000;
+export const DEFAULT_PROMOTION_TTL_MS = 8 * 60 * 60_000;
 
 export class Scheduler {
   private handle: ReturnType<typeof setInterval> | null = null;
