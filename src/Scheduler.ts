@@ -97,11 +97,13 @@ export class Scheduler {
       return;
     }
 
-    // Close-and-group trigger
+    // Close-and-group trigger: read live so a setting changed after the event
+    // was created still applies to it.
+    const groupOffsetMin = this.db.getAutoGroupOffsetMin(event.chat_id);
     if (
-      event.close_and_group_offset_min &&
+      groupOffsetMin &&
       !event.groups_triggered &&
-      msUntilEvent <= event.close_and_group_offset_min * 60_000
+      msUntilEvent <= groupOffsetMin * 60_000
     ) {
       this.db.setGroupsTriggered(event.id);
       const groups = this.eventService.makeGroups(event.id);

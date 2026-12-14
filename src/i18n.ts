@@ -112,6 +112,12 @@ export interface MessageTemplates {
   autoRepeatStatus: (period: string | null) => string;
   eventAutoRepeated: (title: string, slots: number, dateStr: string, period: string) => string;
 
+  // Auto-group
+  autoGroupUsage: () => string;
+  autoGroupOn: (offset: string) => string;
+  autoGroupOff: () => string;
+  autoGroupStatus: (offset: string | null) => string;
+
   // Reminders
   remindersUsage: () => string;
   remindersOn: () => string;
@@ -140,7 +146,7 @@ const messages: Record<Locale, MessageTemplates> = {
     langChanged: (lang) => `🌐 Language changed to *${lang === 'en' ? 'English' : 'Spanish'}*.`,
     langUsage: () => 'Usage: !lang en|es',
     langInvalid: () => 'Supported languages: en, es',
-    createUsage: () => 'Usage: !create "Event Title" <slots> [YYYY-MM-DD HH:MM Timezone] [--close-and-group Xh]',
+    createUsage: () => 'Usage: !create "Event Title" <slots> [YYYY-MM-DD HH:MM Timezone]',
     eventCreated: (title, slots) => `✅ Event "${title}" created!\nSlots: ${slots}\nUse !join to sign up.`,
     eventScheduled: (title, slots, dateStr) => `✅ Event "${title}" created!\nSlots: ${slots}\n📅 ${dateStr}\nUse !join to sign up.`,
     activeEventExists: () => 'There is already an active event in this group.',
@@ -209,7 +215,7 @@ const messages: Record<Locale, MessageTemplates> = {
     closedForGroups: (title) => `🔒 Registrations for "${title}" are now closed. Here are the groups:`,
     repeatUsage: () => 'Usage: !repeat [Nd|Nw] — e.g. !repeat, !repeat 2w, !repeat 3d (default 1w)',
     noEventToRepeat: () => 'No previous scheduled event to repeat in this group.',
-    rescheduleUsage: () => 'Usage: !reschedule YYYY-MM-DD HH:MM Timezone [--close-and-group Xh]',
+    rescheduleUsage: () => 'Usage: !reschedule YYYY-MM-DD HH:MM Timezone',
     eventRescheduled: (dateStr) => `📅 Event rescheduled to ${dateStr}.`,
     autoRepeatUsage: () => 'Usage: !autorepeat [Nd|Nw|off] — e.g. !autorepeat 1w, !autorepeat off',
     autoRepeatOn: (period) => `🔁 Auto-repeat on: when an event reaches its start time, the next one is created ${period} later. Cancelling an event stops the series.`,
@@ -218,6 +224,12 @@ const messages: Record<Locale, MessageTemplates> = {
       ? '🔁 Auto-repeat is off. Admins can turn it on with !autorepeat 1w.'
       : `🔁 Auto-repeat is on: every ${period}. Admins can change it with !autorepeat [Nd|Nw|off].`,
     eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Auto-repeat (every ${period}): next "${title}" is ready!\nSlots: ${slots}\n📅 ${dateStr}\nUse !join to sign up.`,
+    autoGroupUsage: () => 'Usage: !autogroup [Xh|XhYm|off] — e.g. !autogroup 1h, !autogroup 90m, !autogroup off',
+    autoGroupOn: (offset) => `👥 Auto-groups on: ${offset} before an event starts, sign-ups close and teams are drawn.`,
+    autoGroupOff: () => '👥 Auto-groups are off.',
+    autoGroupStatus: (offset) => offset === null
+      ? '👥 Auto-groups are off. Admins can turn them on with !autogroup 1h.'
+      : `👥 Auto-groups are on: ${offset} before an event starts. Admins can change it with !autogroup [Xh|XhYm|off].`,
     remindersUsage: () => 'Usage: !reminders on|off',
     remindersOn: () => '🔔 Daily reminders enabled.',
     remindersOff: () => '🔕 Daily reminders disabled.',
@@ -233,7 +245,7 @@ const messages: Record<Locale, MessageTemplates> = {
     helpUsage: () => 'Usage: !help — no arguments.',
     helpMessage: () =>
       `📖 *Count Me In — Commands*\n\n` +
-      `*!create "Title" <slots> [date time TZ] [--close-and-group Xh]*  — Create an event (admin only)\n` +
+      `*!create "Title" <slots> [date time TZ]*  — Create an event (admin only)\n` +
       `*!join*  — Sign up for the active event\n` +
       `*!waitlist*  — Join the waitlist directly\n` +
       `*!leave [number | name | @member]*  — Withdraw yourself, your guest, or (as admin) anyone\n` +
@@ -245,6 +257,7 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!reschedule YYYY-MM-DD HH:MM TZ*  — Update event date/time (admin only)\n` +
       `*!repeat [Nd|Nw]*  — Recreate the last event 1 week later, or after the given period (admin only)\n` +
       `*!autorepeat [Nd|Nw|off]*  — Recreate the event automatically when its time comes (admin to change)\n` +
+      `*!autogroup [Xh|off]*  — Close sign-ups and draw teams that long before each event (admin to change)\n` +
       `*!reminders on|off*  — Toggle daily reminders (admin only)\n` +
       `*!conclude*  — Mark the active event as finished (admin only)\n` +
       `*!cancel*  — Cancel the active event (admin only)\n` +
@@ -258,7 +271,7 @@ const messages: Record<Locale, MessageTemplates> = {
     langChanged: (lang) => `🌐 Idioma cambiado a *${lang === 'en' ? 'Inglés' : 'Español'}*.`,
     langUsage: () => 'Uso: !idioma en|es',
     langInvalid: () => 'Idiomas disponibles: en, es',
-    createUsage: () => 'Uso: !crear "Título del Evento" <plazas> [YYYY-MM-DD HH:MM Zona] [--close-and-group Xh]',
+    createUsage: () => 'Uso: !crear "Título del Evento" <plazas> [YYYY-MM-DD HH:MM Zona]',
     eventCreated: (title, slots) => `✅ Evento "${title}" creado!\nPlazas: ${slots}\nUsa !unirse para apuntarte.`,
     eventScheduled: (title, slots, dateStr) => `✅ Evento "${title}" creado!\nPlazas: ${slots}\n📅 ${dateStr}\nUsa !unirse para apuntarte.`,
     activeEventExists: () => 'Ya hay un evento activo en este grupo.',
@@ -327,7 +340,7 @@ const messages: Record<Locale, MessageTemplates> = {
     closedForGroups: (title) => `🔒 Las inscripciones para "${title}" están cerradas. Aquí están los grupos:`,
     repeatUsage: () => 'Uso: !repetir [Nd|Nw] — p. ej. !repetir, !repetir 2w, !repetir 3d (por defecto 1w)',
     noEventToRepeat: () => 'No hay ningún evento programado anterior que repetir en este grupo.',
-    rescheduleUsage: () => 'Uso: !reprogramar YYYY-MM-DD HH:MM Zona [--close-and-group Xh]',
+    rescheduleUsage: () => 'Uso: !reprogramar YYYY-MM-DD HH:MM Zona',
     eventRescheduled: (dateStr) => `📅 Evento reprogramado para ${dateStr}.`,
     autoRepeatUsage: () => 'Uso: !autorepetir [Nd|Nw|off] — p. ej. !autorepetir 1w, !autorepetir off',
     autoRepeatOn: (period) => `🔁 Repetición automática activada: al llegar la hora de un evento se crea el siguiente ${period} después. Cancelar un evento detiene la serie.`,
@@ -336,6 +349,12 @@ const messages: Record<Locale, MessageTemplates> = {
       ? '🔁 La repetición automática está desactivada. Los admins pueden activarla con !autorepetir 1w.'
       : `🔁 Repetición automática activada: cada ${period}. Los admins pueden cambiarla con !autorepetir [Nd|Nw|off].`,
     eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Repetición automática (cada ${period}): ¡ya está listo el próximo "${title}"!\nPlazas: ${slots}\n📅 ${dateStr}\nUsa !unirse para apuntarte.`,
+    autoGroupUsage: () => 'Uso: !autogrupos [Xh|XhYm|off] — p. ej. !autogrupos 1h, !autogrupos 90m, !autogrupos off',
+    autoGroupOn: (offset) => `👥 Grupos automáticos activados: ${offset} antes de que empiece un evento se cierran las inscripciones y se sortean los equipos.`,
+    autoGroupOff: () => '👥 Grupos automáticos desactivados.',
+    autoGroupStatus: (offset) => offset === null
+      ? '👥 Los grupos automáticos están desactivados. Los admins pueden activarlos con !autogrupos 1h.'
+      : `👥 Grupos automáticos activados: ${offset} antes de que empiece un evento. Los admins pueden cambiarlo con !autogrupos [Xh|XhYm|off].`,
     remindersUsage: () => 'Uso: !recordatorios on|off',
     remindersOn: () => '🔔 Recordatorios diarios activados.',
     remindersOff: () => '🔕 Recordatorios diarios desactivados.',
@@ -351,7 +370,7 @@ const messages: Record<Locale, MessageTemplates> = {
     helpUsage: () => 'Uso: !ayuda — sin argumentos.',
     helpMessage: () =>
       `📖 *Count Me In — Comandos*\n\n` +
-      `*!crear "Título" <plazas> [fecha hora TZ] [--close-and-group Xh]*  — Crear un evento (solo admins)\n` +
+      `*!crear "Título" <plazas> [fecha hora TZ]*  — Crear un evento (solo admins)\n` +
       `*!unirse*  — Apuntarse al evento activo\n` +
       `*!espera*  — Unirse a la lista de espera\n` +
       `*!salir [número | nombre | @miembro]*  — Retirarte tú, a tus invitados o (como admin) a cualquiera\n` +
@@ -363,6 +382,7 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!reprogramar YYYY-MM-DD HH:MM TZ*  — Actualizar fecha/hora (solo admins)\n` +
       `*!repetir [Nd|Nw]*  — Recrear el último evento 1 semana después, o tras el periodo indicado (solo admins)\n` +
       `*!autorepetir [Nd|Nw|off]*  — Recrear el evento automáticamente al llegar su hora (cambiarlo: solo admins)\n` +
+      `*!autogrupos [Xh|off]*  — Cerrar inscripciones y sortear equipos con esa antelación en cada evento (admin para cambiar)\n` +
       `*!recordatorios on|off*  — Activar/desactivar recordatorios diarios (solo admins)\n` +
       `*!concluir*  — Marcar el evento activo como finalizado (solo admins)\n` +
       `*!cancelar*  — Cancelar el evento activo (solo admins)\n` +

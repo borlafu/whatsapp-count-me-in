@@ -74,7 +74,7 @@ describe('EventService', () => {
     pinToday();
 
     const concludedPadel = (eventAt = '2026-01-12T18:00:00.000Z', tz = 'UTC') => {
-      const id = db.createEvent(chatId, 'Padel', 8, true, adminId, eventAt, tz, 60);
+      const id = db.createEvent(chatId, 'Padel', 8, true, adminId, eventAt, tz);
       db.concludeEvent(id);
     };
 
@@ -85,7 +85,7 @@ describe('EventService', () => {
 
       expect(result.success).toBe(true);
       expect(db.getActiveEvent(chatId)).toMatchObject({
-        title: 'Padel', slots: 8, timezone: 'UTC', close_and_group_offset_min: 60,
+        title: 'Padel', slots: 8, timezone: 'UTC',
         event_at: '2026-01-19T18:00:00.000Z',
       });
     });

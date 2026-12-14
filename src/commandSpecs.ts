@@ -27,6 +27,7 @@ type UsageKeyName =
   | 'rescheduleUsage'
   | 'repeatUsage'
   | 'autoRepeatUsage'
+  | 'autoGroupUsage'
   | 'remindersUsage'
   | 'helpUsage';
 
@@ -47,14 +48,16 @@ export interface CommandSpec {
 }
 
 const specs: Record<string, CommandSpec> = {
-  // title, slots, date, time, timezone, --close-and-group, offset
-  create: { maxArgs: 7, usageKey: 'createUsage' },
-  // date, time, timezone, --close-and-group, offset
-  reschedule: { maxArgs: 5, usageKey: 'rescheduleUsage' },
+  // title, slots, date, time, timezone
+  create: { maxArgs: 5, usageKey: 'createUsage' },
+  // date, time, timezone
+  reschedule: { maxArgs: 3, usageKey: 'rescheduleUsage' },
   // period
   repeat: { maxArgs: 1, usageKey: 'repeatUsage' },
   // period or off
   autorepeat: { maxArgs: 1, usageKey: 'autoRepeatUsage' },
+  // offset or off
+  autogroup: { maxArgs: 1, usageKey: 'autoGroupUsage' },
   join: { maxArgs: 0, usageKey: 'joinUsage' },
   waitlist: { maxArgs: 0, usageKey: 'waitlistUsage' },
   leave: { maxArgs: 1, usageKey: 'leaveUsage', mentionDriven: true },

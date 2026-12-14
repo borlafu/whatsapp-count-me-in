@@ -58,7 +58,7 @@ export interface ParticipationRow {
  */
 const ATTENDED_STATUSES = ['joined'] as const;
 
-const CURRENT_SCHEMA_VERSION = 7;
+const CURRENT_SCHEMA_VERSION = 8;
 
 export class DatabaseManager {
   private db: Database.Database;
@@ -192,6 +192,26 @@ export class DatabaseManager {
         this.db.exec(`ALTER TABLE chat_settings ADD COLUMN auto_repeat_days INTEGER;`);
       }
     }
+
+    if (version < 8) {
+      // Minutes before an event at which sign-ups close and teams are drawn;
+      // NULL means off. It replaces the per-event --close-and-group flag, so each
+      // chat starts from its latest event's offset. Column check as above.
+      const settingsColumns = this.db.prepare(`PRAGMA table_info(chat_settings)`).all() as Array<{ name: string }>;
+      if (!settingsColumns.some(c => c.name === 'auto_group_offset_min')) {
+        this.db.exec(`ALTER TABLE chat_settings ADD COLUMN auto_group_offset_min INTEGER;`);
+      }
+      this.db.exec(`
+        INSERT INTO chat_settings (chat_id, locale, auto_group_offset_min)
+        SELECT e.chat_id,
+               COALESCE((SELECT locale FROM chat_settings s WHERE s.chat_id = e.chat_id), 'en'),
+               e.close_and_group_offset_min
+        FROM events e
+        WHERE e.id = (SELECT MAX(id) FROM events WHERE chat_id = e.chat_id)
+          AND e.close_and_group_offset_min IS NOT NULL
+        ON CONFLICT(chat_id) DO UPDATE SET auto_group_offset_min = excluded.auto_group_offset_min
+      `);
+    }
   }
 
   getMemberNames(): [string, string][] {
@@ -212,12 +232,12 @@ export class DatabaseManager {
     this.db.prepare('INSERT INTO chat_settings (chat_id, locale) VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET locale = excluded.locale').run(chatId, locale);
   }
 
-  createEvent(chatId: string, title: string, slots: number, waitlistEnabled: boolean, createdBy: string, eventAt?: string, timezone?: string, closeAndGroupOffsetMin?: number): number | bigint {
+  createEvent(chatId: string, title: string, slots: number, waitlistEnabled: boolean, createdBy: string, eventAt?: string, timezone?: string): number | bigint {
     const stmt = this.db.prepare(`
-      INSERT INTO events (chat_id, title, slots, waitlist_enabled, created_by, event_at, timezone, close_and_group_offset_min)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO events (chat_id, title, slots, waitlist_enabled, created_by, event_at, timezone)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
-    const info = stmt.run(chatId, title, slots, waitlistEnabled ? 1 : 0, createdBy, eventAt ?? null, timezone ?? null, closeAndGroupOffsetMin ?? null);
+    const info = stmt.run(chatId, title, slots, waitlistEnabled ? 1 : 0, createdBy, eventAt ?? null, timezone ?? null);
     return info.lastInsertRowid;
   }
 
@@ -234,9 +254,9 @@ export class DatabaseManager {
     return this.db.prepare(`SELECT * FROM events WHERE status = 'active' AND event_at IS NOT NULL`).all() as WhatsAppEvent[];
   }
 
-  updateEventSchedule(eventId: number | bigint, eventAt: string, timezone: string, closeAndGroupOffsetMin?: number): void {
-    this.db.prepare(`UPDATE events SET event_at = ?, timezone = ?, close_and_group_offset_min = ?, groups_triggered = 0 WHERE id = ?`)
-      .run(eventAt, timezone, closeAndGroupOffsetMin ?? null, eventId);
+  updateEventSchedule(eventId: number | bigint, eventAt: string, timezone: string): void {
+    this.db.prepare(`UPDATE events SET event_at = ?, timezone = ?, groups_triggered = 0 WHERE id = ?`)
+      .run(eventAt, timezone, eventId);
   }
 
   getLastReminderDate(eventId: number | bigint): string | null {
@@ -275,6 +295,19 @@ export class DatabaseManager {
       `INSERT INTO chat_settings (chat_id, locale, auto_repeat_days) VALUES (?, COALESCE((SELECT locale FROM chat_settings WHERE chat_id = ?), 'en'), ?)
        ON CONFLICT(chat_id) DO UPDATE SET auto_repeat_days = excluded.auto_repeat_days`
     ).run(chatId, chatId, days);
+  }
+
+  /** Minutes before the event at which sign-ups close and teams are drawn, or null when off. */
+  getAutoGroupOffsetMin(chatId: string): number | null {
+    const row = this.db.prepare(`SELECT auto_group_offset_min FROM chat_settings WHERE chat_id = ?`).get(chatId) as { auto_group_offset_min: number | null } | undefined;
+    return row?.auto_group_offset_min ?? null;
+  }
+
+  setAutoGroupOffsetMin(chatId: string, minutes: number | null): void {
+    this.db.prepare(
+      `INSERT INTO chat_settings (chat_id, locale, auto_group_offset_min) VALUES (?, COALESCE((SELECT locale FROM chat_settings WHERE chat_id = ?), 'en'), ?)
+       ON CONFLICT(chat_id) DO UPDATE SET auto_group_offset_min = excluded.auto_group_offset_min`
+    ).run(chatId, chatId, minutes);
   }
 
   addParticipant(eventId: number | bigint, userId: string, userName: string, status: Participant['status'], invitedBy?: string, invitedByName?: string, joinSource?: 'join' | 'waitlist') {

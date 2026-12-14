@@ -16,7 +16,7 @@ Chromium, no cloud service: one small Node process and a SQLite file.
 [Docker Hub](https://hub.docker.com/r/borlafu/whatsapp-count-me-in)
 
 ```text
-Ana:  !create "Friday Soccer" 10 2027-01-15 19:00 Europe/Madrid --close-and-group 1h
+Ana:  !create "Friday Soccer" 10 2027-01-15 19:00 Europe/Madrid
 Bot:  ✅ Event "Friday Soccer" created!
       Slots: 10
       📅 Friday 15 January · 19:00
@@ -73,7 +73,7 @@ Bot (an hour before kick-off):
 **Scheduling**
 
 - **Date, time and timezone** with a live countdown in `!status`; the bot refuses dates in the past.
-- **Auto-close and groups**: close registrations and post balanced random teams a set time before the event (`--close-and-group 1h`).
+- **Auto-close and groups**: close registrations and post balanced random teams a set time before every event of the chat (`!autogroup 1h`).
 - **Auto-conclude**: a timed event concludes itself when its time is reached.
 - **Recurring events**: `!repeat` recreates the last event a week later (or `2w`, `3d`, …), keeping its wall-clock time across daylight-saving changes. `!autorepeat 1w` does it on its own: when a timed event reaches its start time and concludes itself, the next one is created and announced in the group.
 - **Daily reminders** at 09:00 UTC for upcoming timed events (toggle with `!reminders`).
@@ -98,10 +98,11 @@ Everything works in English or Spanish. `Admin` means group admins only.
 
 | Command | What it does |
 | --- | --- |
-| `!create "Title" Slots [YYYY-MM-DD HH:MM Timezone] [--close-and-group Xh]` | **Admin.** Create an event. Standard (`"`) and smart (`“ ”`) quotes both work. The timezone is the organizer's (e.g. `Europe/Madrid`); `--close-and-group` takes `1h`, `30m`, `1h30m`, … |
-| `!reschedule YYYY-MM-DD HH:MM Timezone [--close-and-group Xh]` | **Admin.** Change the date/time of the active event. |
+| `!create "Title" Slots [YYYY-MM-DD HH:MM Timezone]` | **Admin.** Create an event. Standard (`"`) and smart (`“ ”`) quotes both work. The timezone is the organizer's (e.g. `Europe/Madrid`). |
+| `!reschedule YYYY-MM-DD HH:MM Timezone` | **Admin.** Change the date/time of the active event. |
 | `!repeat [Nd\|Nw]` | **Admin.** Recreate the last event 1 week later, or after the period you give (`!repeat 2w`, `!repeat 3d`). |
-| `!autorepeat [Nd\|Nw\|off]` | **Admin to change; anyone can read the setting.** When a timed event ends by itself, create the next one that period later with the same title, slots, time and auto-close, and announce it (`!autorepeat 1w`, `!autorepeat off`). Periods run from 1 day up to a year. A cancelled event stops the series, and so does a manual `!conclude` that lands before the bot concludes the event itself (at most a minute after the start time); use `!repeat` to restart it. Spanish: `!autorepetir`. |
+| `!autorepeat [Nd\|Nw\|off]` | **Admin to change; anyone can read the setting.** When a timed event ends by itself, create the next one that period later with the same title, slots and time, and announce it (`!autorepeat 1w`, `!autorepeat off`). Periods run from 1 day up to a year. A cancelled event stops the series, and so does a manual `!conclude` that lands before the bot concludes the event itself (at most a minute after the start time); use `!repeat` to restart it. Spanish: `!autorepetir`. |
+| `!autogroup [Xh\|off]` | **Admin to change; anyone can read the setting.** For every timed event of the chat, close sign-ups and post balanced random teams that long before it starts: `1h`, `30m`, `1h30m`, … (`!autogroup 1h`, `!autogroup off`). It also applies to an event that is already scheduled. Spanish: `!autogrupos`. |
 | `!resize <slots>` | **Admin.** Change the maximum slots. If the new limit is lower than the number of participants, the last-joined are moved to the front of the waitlist; if higher, people waitlisted by `!join` are promoted. |
 | `!rename "New Title"` | **Admin.** Rename the active event. |
 | `!groups [size]` | **Admin.** Close registrations and draw random groups now (default size 4). Also `!draw`. |

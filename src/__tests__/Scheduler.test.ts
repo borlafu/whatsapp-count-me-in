@@ -70,7 +70,8 @@ describe('Scheduler', () => {
     it('should trigger groups when within the offset window', () => {
       const eventAt = '2026-04-15T18:00:00.000Z';
       // close-and-group 1h before event = triggers at 17:00
-      db.createEvent(chatId, 'Group Event', 10, true, adminId, eventAt, 'UTC', 60);
+      db.createEvent(chatId, 'Group Event', 10, true, adminId, eventAt, 'UTC');
+      db.setAutoGroupOffsetMin(chatId, 60);
 
       // Add participants so groups can form
       const event = db.getActiveEvent(chatId)!;
@@ -99,9 +100,39 @@ describe('Scheduler', () => {
       expect(updatedEvent.groups_triggered).toBe(1);
     });
 
+    it('uses the chat setting, including for an event created before it was set', () => {
+      db.createEvent(chatId, 'Group Event', 10, true, adminId, '2026-04-15T18:00:00.000Z', 'UTC');
+      const event = db.getActiveEvent(chatId)!;
+      for (let i = 1; i <= 4; i++) db.addParticipant(event.id, `u${i}@s.whatsapp.net`, `User ${i}`, 'joined');
+      db.setAutoGroupOffsetMin(chatId, 60);
+
+      const s = createScheduler(Date.parse('2026-04-15T17:30:00.000Z'));
+      s.start();
+      s.stop();
+
+      expect(sendMessage).toHaveBeenCalledWith(chatId, expect.stringContaining('Group 1'));
+      expect(db.getActiveEvent(chatId)!.groups_triggered).toBe(1);
+    });
+
+    it('does nothing when the chat setting is off', () => {
+      db.createEvent(chatId, 'Group Event', 10, true, adminId, '2026-04-15T18:00:00.000Z', 'UTC');
+      const event = db.getActiveEvent(chatId)!;
+      db.addParticipant(event.id, 'u1@s.whatsapp.net', 'User 1', 'joined');
+      db.setAutoGroupOffsetMin(chatId, 60);
+      db.setAutoGroupOffsetMin(chatId, null);
+
+      const s = createScheduler(Date.parse('2026-04-15T17:30:00.000Z'));
+      s.start();
+      s.stop();
+
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(db.getActiveEvent(chatId)!.groups_triggered).toBe(0);
+    });
+
     it('should not trigger groups when outside the offset window', () => {
       const eventAt = '2026-04-15T18:00:00.000Z';
-      db.createEvent(chatId, 'Group Event', 10, true, adminId, eventAt, 'UTC', 60);
+      db.createEvent(chatId, 'Group Event', 10, true, adminId, eventAt, 'UTC');
+      db.setAutoGroupOffsetMin(chatId, 60);
 
       const event = db.getActiveEvent(chatId)!;
       db.addParticipant(event.id, 'u1@s.whatsapp.net', 'User 1', 'joined');
@@ -118,7 +149,8 @@ describe('Scheduler', () => {
 
     it('should not trigger groups twice (groups_triggered flag)', () => {
       const eventAt = '2026-04-15T18:00:00.000Z';
-      db.createEvent(chatId, 'Group Event', 10, true, adminId, eventAt, 'UTC', 60);
+      db.createEvent(chatId, 'Group Event', 10, true, adminId, eventAt, 'UTC');
+      db.setAutoGroupOffsetMin(chatId, 60);
 
       const event = db.getActiveEvent(chatId)!;
       db.addParticipant(event.id, 'u1@s.whatsapp.net', 'User 1', 'joined');
@@ -141,7 +173,8 @@ describe('Scheduler', () => {
 
     it('should block joins after groups are triggered', () => {
       const eventAt = '2026-04-15T18:00:00.000Z';
-      db.createEvent(chatId, 'Group Event', 10, true, adminId, eventAt, 'UTC', 60);
+      db.createEvent(chatId, 'Group Event', 10, true, adminId, eventAt, 'UTC');
+      db.setAutoGroupOffsetMin(chatId, 60);
 
       const event = db.getActiveEvent(chatId)!;
       db.addParticipant(event.id, 'u1@s.whatsapp.net', 'User 1', 'joined');
@@ -284,7 +317,8 @@ describe('Scheduler', () => {
 
     it('should not send a reminder after the draw has taken place', () => {
       const eventAt = '2026-04-20T18:00:00.000Z';
-      db.createEvent(chatId, 'Drawn Event', 10, true, adminId, eventAt, 'UTC', 60);
+      db.createEvent(chatId, 'Drawn Event', 10, true, adminId, eventAt, 'UTC');
+      db.setAutoGroupOffsetMin(chatId, 60);
 
       // Simulate draw already done
       const event = db.getActiveEvent(chatId)!;
@@ -442,7 +476,7 @@ describe('Scheduler auto-repeat', () => {
   const sentTexts = () => sendMessage.mock.calls.map(call => call[1]);
 
   it('creates the next event when a timed event ends', () => {
-    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC', 60);
+    db.createEvent(chatId, 'Padel', 8, true, admin, AR_EVENT_AT, 'UTC');
     db.setAutoRepeatDays(chatId, 7);
 
     tickAt(AR_JUST_AFTER);
@@ -451,7 +485,6 @@ describe('Scheduler auto-repeat', () => {
     expect(next.title).toBe('Padel');
     expect(next.slots).toBe(8);
     expect(next.event_at).toBe('2026-01-19T18:00:00.000Z');
-    expect(next.close_and_group_offset_min).toBe(60);
     expect(next.created_by).toBe(admin);
   });
 
