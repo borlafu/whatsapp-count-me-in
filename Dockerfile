@@ -53,4 +53,11 @@ COPY --from=builder /app/dist ./dist
 #   -v /host/path/.auth_info_baileys:/app/.auth_info_baileys
 # (mount the folder, not a single file: auth.db runs in WAL mode and needs its sidecar files)
 #   -v /host/path/events.db:/app/events.db
+# Daily copies of both databases (including the session keys) go to /app/backups;
+# mount it to keep them across container replacements, and copy them off the host:
+#   -v /host/path/backups:/app/backups
+
+# The bot refreshes a heartbeat file every 30s; the check fails once it is 3 minutes stale.
+HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["node", "dist/healthcheck.js"]
 CMD ["node", "dist/index.js"]
