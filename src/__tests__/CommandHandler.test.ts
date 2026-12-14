@@ -1405,7 +1405,7 @@ describe('CommandHandler', () => {
       await handler.handleCommand(createMockMsg('!autorepeat 2w', true, adminId), mockSock);
 
       expect(db.getAutoRepeatDays(chatId)).toBe(14);
-      expect(lastReply()).toContain('14 days');
+      expect(lastReply()).toContain('2 weeks');
     });
 
     it('accepts the Spanish alias', async () => {
@@ -1433,7 +1433,7 @@ describe('CommandHandler', () => {
       await handler.handleCommand(createMockMsg('!autorepeat'), mockSock);
 
       expect(db.getAutoRepeatDays(chatId)).toBe(7);
-      expect(lastReply()).toContain('7 days');
+      expect(lastReply()).toContain('1 week');
     });
 
     it('says it is off when nothing is set', async () => {
@@ -1442,6 +1442,15 @@ describe('CommandHandler', () => {
       await handler.handleCommand(createMockMsg('!autorepeat', true, adminId), mockSock);
 
       expect(lastReply()).toContain('off');
+    });
+
+    it('rejects an absurdly long period', async () => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg('!autorepeat 100000000d', true, adminId), mockSock);
+
+      expect(db.getAutoRepeatDays(chatId)).toBeNull();
+      expect(lastReply()).toContain('Usage: !autorepeat');
     });
 
     it('shows usage on a bad period', async () => {

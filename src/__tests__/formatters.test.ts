@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatCountdown, parseOffsetToMinutes, parsePositiveInt, formatEventDate, localToUtc, formatAbsenceGap, formatPhoneNumber, parsePeriodToDays, addDaysLocal } from '../formatters.js';
+import { formatPeriod, formatCountdown, parseOffsetToMinutes, parsePositiveInt, formatEventDate, localToUtc, formatAbsenceGap, formatPhoneNumber, parsePeriodToDays, addDaysLocal } from '../formatters.js';
 import { t } from '../i18n.js';
 
 describe('parsePositiveInt', () => {
@@ -252,6 +252,14 @@ describe('parsePeriodToDays', () => {
     expect(parsePeriodToDays(input)).toBe(days);
   });
 
+  it.each([['365d', 365], ['52w', 364]])('accepts %s, the longest sensible period', (input, days) => {
+    expect(parsePeriodToDays(input)).toBe(days);
+  });
+
+  it.each(['366d', '53w', '100000000d', '9999999w'])('rejects %s as too long', input => {
+    expect(parsePeriodToDays(input)).toBeNull();
+  });
+
   it.each(['', 'w', '0w', '0d', '1.5w', '-1w', '1h', '1 w', 'banana'])('returns null for "%s"', input => {
     expect(parsePeriodToDays(input)).toBeNull();
   });
@@ -275,5 +283,21 @@ describe('addDaysLocal', () => {
   it('falls back to 24h steps when the local time lands in a DST gap', () => {
     // 02:30 CET on 2026-03-22 -> 02:30 on 2026-03-29 does not exist in Madrid
     expect(addDaysLocal('2026-03-22T01:30:00.000Z', 'Europe/Madrid', 7)).toBe('2026-03-29T01:30:00.000Z');
+  });
+});
+
+describe('formatPeriod', () => {
+  it.each([
+    [7, 'en', '1 week'],
+    [14, 'en', '2 weeks'],
+    [1, 'en', '1 day'],
+    [3, 'en', '3 days'],
+    [10, 'en', '10 days'],
+    [7, 'es', '1 semana'],
+    [21, 'es', '3 semanas'],
+    [1, 'es', '1 día'],
+    [5, 'es', '5 días'],
+  ] as const)('formats %i days in %s as "%s"', (days, locale, expected) => {
+    expect(formatPeriod(days, locale)).toBe(expected);
   });
 });

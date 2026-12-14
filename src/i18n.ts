@@ -105,12 +105,14 @@ export interface MessageTemplates {
   rescheduleUsage: () => string;
   eventRescheduled: (dateStr: string) => string;
 
-  // Reminders
+  // Auto-repeat
   autoRepeatUsage: () => string;
-  autoRepeatOn: (days: number) => string;
+  autoRepeatOn: (period: string) => string;
   autoRepeatOff: () => string;
-  autoRepeatStatus: (days: number | null) => string;
-  eventAutoRepeated: (title: string, slots: number, dateStr: string) => string;
+  autoRepeatStatus: (period: string | null) => string;
+  eventAutoRepeated: (title: string, slots: number, dateStr: string, period: string) => string;
+
+  // Reminders
   remindersUsage: () => string;
   remindersOn: () => string;
   remindersOff: () => string;
@@ -210,12 +212,12 @@ const messages: Record<Locale, MessageTemplates> = {
     rescheduleUsage: () => 'Usage: !reschedule YYYY-MM-DD HH:MM Timezone [--close-and-group Xh]',
     eventRescheduled: (dateStr) => `📅 Event rescheduled to ${dateStr}.`,
     autoRepeatUsage: () => 'Usage: !autorepeat [Nd|Nw|off] — e.g. !autorepeat 1w, !autorepeat off',
-    autoRepeatOn: (days) => `🔁 Auto-repeat on: when an event ends, the next one is created ${days} days later.`,
+    autoRepeatOn: (period) => `🔁 Auto-repeat on: when an event reaches its start time, the next one is created ${period} later. Cancelling an event stops the series.`,
     autoRepeatOff: () => '🔁 Auto-repeat is off.',
-    autoRepeatStatus: (days) => days === null
+    autoRepeatStatus: (period) => period === null
       ? '🔁 Auto-repeat is off. Admins can turn it on with !autorepeat 1w.'
-      : `🔁 Auto-repeat is on: every ${days} days. Admins can change it with !autorepeat [Nd|Nw|off].`,
-    eventAutoRepeated: (title, slots, dateStr) => `🔁 Auto-repeat: next "${title}" is ready!\nSlots: ${slots}\n📅 ${dateStr}\nUse !join to sign up.`,
+      : `🔁 Auto-repeat is on: every ${period}. Admins can change it with !autorepeat [Nd|Nw|off].`,
+    eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Auto-repeat (every ${period}): next "${title}" is ready!\nSlots: ${slots}\n📅 ${dateStr}\nUse !join to sign up.`,
     remindersUsage: () => 'Usage: !reminders on|off',
     remindersOn: () => '🔔 Daily reminders enabled.',
     remindersOff: () => '🔕 Daily reminders disabled.',
@@ -242,7 +244,7 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!rename "New Title"*  — Rename the active event (admin only)\n` +
       `*!reschedule YYYY-MM-DD HH:MM TZ*  — Update event date/time (admin only)\n` +
       `*!repeat [Nd|Nw]*  — Recreate the last event 1 week later, or after the given period (admin only)\n` +
-      `*!autorepeat [Nd|Nw|off]*  — Recreate the event automatically when it ends (admin to change)\n` +
+      `*!autorepeat [Nd|Nw|off]*  — Recreate the event automatically when its time comes (admin to change)\n` +
       `*!reminders on|off*  — Toggle daily reminders (admin only)\n` +
       `*!conclude*  — Mark the active event as finished (admin only)\n` +
       `*!cancel*  — Cancel the active event (admin only)\n` +
@@ -328,12 +330,12 @@ const messages: Record<Locale, MessageTemplates> = {
     rescheduleUsage: () => 'Uso: !reprogramar YYYY-MM-DD HH:MM Zona [--close-and-group Xh]',
     eventRescheduled: (dateStr) => `📅 Evento reprogramado para ${dateStr}.`,
     autoRepeatUsage: () => 'Uso: !autorepetir [Nd|Nw|off] — p. ej. !autorepetir 1w, !autorepetir off',
-    autoRepeatOn: (days) => `🔁 Repetición automática activada: al terminar un evento se crea el siguiente ${days} días después.`,
+    autoRepeatOn: (period) => `🔁 Repetición automática activada: al llegar la hora de un evento se crea el siguiente ${period} después. Cancelar un evento detiene la serie.`,
     autoRepeatOff: () => '🔁 Repetición automática desactivada.',
-    autoRepeatStatus: (days) => days === null
+    autoRepeatStatus: (period) => period === null
       ? '🔁 La repetición automática está desactivada. Los admins pueden activarla con !autorepetir 1w.'
-      : `🔁 Repetición automática activada: cada ${days} días. Los admins pueden cambiarla con !autorepetir [Nd|Nw|off].`,
-    eventAutoRepeated: (title, slots, dateStr) => `🔁 Repetición automática: ¡ya está listo el próximo "${title}"!\nPlazas: ${slots}\n📅 ${dateStr}\nUsa !unirse para apuntarte.`,
+      : `🔁 Repetición automática activada: cada ${period}. Los admins pueden cambiarla con !autorepetir [Nd|Nw|off].`,
+    eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Repetición automática (cada ${period}): ¡ya está listo el próximo "${title}"!\nPlazas: ${slots}\n📅 ${dateStr}\nUsa !unirse para apuntarte.`,
     remindersUsage: () => 'Uso: !recordatorios on|off',
     remindersOn: () => '🔔 Recordatorios diarios activados.',
     remindersOff: () => '🔕 Recordatorios diarios desactivados.',
@@ -360,7 +362,7 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!renombrar "Nuevo Título"*  — Renombrar el evento activo (solo admins)\n` +
       `*!reprogramar YYYY-MM-DD HH:MM TZ*  — Actualizar fecha/hora (solo admins)\n` +
       `*!repetir [Nd|Nw]*  — Recrear el último evento 1 semana después, o tras el periodo indicado (solo admins)\n` +
-      `*!autorepetir [Nd|Nw|off]*  — Recrear el evento automáticamente al terminar (cambiarlo: solo admins)\n` +
+      `*!autorepetir [Nd|Nw|off]*  — Recrear el evento automáticamente al llegar su hora (cambiarlo: solo admins)\n` +
       `*!recordatorios on|off*  — Activar/desactivar recordatorios diarios (solo admins)\n` +
       `*!concluir*  — Marcar el evento activo como finalizado (solo admins)\n` +
       `*!cancelar*  — Cancelar el evento activo (solo admins)\n` +
