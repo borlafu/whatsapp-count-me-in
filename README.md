@@ -87,7 +87,7 @@ Bot (an hour before kick-off):
 
 **Operations**
 
-- **Low profile**: designed for a 1 GB machine and, in production, under 150 MB of RAM; the Docker image is about 90 MB.
+- **Low profile**: designed for a 1 GB machine and, in production, under 130 MB of RAM; the Docker image is about 90 MB.
 - **Backups and health**: a daily SQLite backup of the events and the WhatsApp session (the newest 7 are kept), a Docker healthcheck, and a clean shutdown on `docker stop`.
 - **Self-healing connection**: transient drops reconnect with exponential backoff. When the session is unusable (logged out, replaced by another WhatsApp Web session, corrupted credentials) the bot resets its credentials and starts a new pairing session on its own.
 - **Re-link alerts**: the pairing code and QR code go to Telegram, plus an alert when the bot has been offline for more than five minutes and another when it recovers. On Telegram the code comes with a one-tap copy button, and rotating codes update a single message.
