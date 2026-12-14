@@ -64,7 +64,7 @@ Bot (an hour before kick-off):
 **Sign-ups**
 
 - **Waitlist**: when an event is full, everyone else is added to the waitlist.
-- **Automatic promotion**: when someone leaves, the first person on the waitlist is notified to confirm their spot.
+- **Automatic promotion**: when someone leaves, the first person on the waitlist is notified to confirm their spot. If they do not answer within 8 hours, the spot passes to the next person.
 - **Smart resize**: when an event is upsized with `!resize`, participants who were waitlisted only because the event was full (via `!join`) are promoted in FIFO order. People who chose `!waitlist` explicitly are not auto-promoted.
 - **Guests**: `!invite "Name"` signs up someone outside the group; `!invite @member` signs up members you mention, using their WhatsApp name.
 - **Indexed removal**: remove a participant or guest by the number shown in `!status`, by name (accents and case ignored) or by @mention.
@@ -168,6 +168,7 @@ fill in what you need; `pnpm start` and the PM2 setup both load `.env` automatic
 | Variable | Purpose |
 | --- | --- |
 | `WA_PHONE_NUMBER` | Your number in international format, digits only (e.g. `34600111222`). Enables 8-character pairing codes as an alternative to scanning a QR. |
+| `PROMOTION_TIMEOUT_HOURS` | Hours a freed spot waits for the person it was offered to before moving to the next on the waitlist. Default `8`; `0` keeps the spot until they answer. |
 | `NOTIFY_TELEGRAM_BOT_TOKEN` / `NOTIFY_TELEGRAM_CHAT_ID` | Sends alerts (and the QR image) through a Telegram bot. |
 | `NOTIFY_SMTP_HOST` / `NOTIFY_SMTP_PORT` / `NOTIFY_SMTP_SECURE` / `NOTIFY_SMTP_USER` / `NOTIFY_SMTP_PASS` / `NOTIFY_EMAIL_FROM` / `NOTIFY_EMAIL_TO` | Sends the same alerts by email over any SMTP server. |
 

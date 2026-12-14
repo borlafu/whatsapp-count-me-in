@@ -3,15 +3,20 @@ import type { EventService } from './EventService.js';
 import { t, type Locale } from './i18n.js';
 import { formatCountdown, formatGroups } from './formatters.js';
 
+/** How long a freed spot waits for its offered person before moving on. */
+export const DEFAULT_PROMOTION_TTL_MS = 8 * 60 * 60_000;
+
 export class Scheduler {
   private handle: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private db: DatabaseManager,
     private eventService: EventService,
-    private sendMessage: (chatId: string, text: string) => Promise<void>,
+    private sendMessage: (chatId: string, text: string, mentions?: string[]) => Promise<void>,
     private getLocale: (chatId: string) => Locale,
     private nowFn: () => number = Date.now,
+    /** 0 turns expiry off. */
+    private promotionTtlMs: number = DEFAULT_PROMOTION_TTL_MS,
   ) {}
 
   start() {
@@ -26,9 +31,24 @@ export class Scheduler {
     }
   }
 
+  private expirePromotions(now: number) {
+    if (this.promotionTtlMs <= 0) return;
+    for (const item of this.eventService.expireStalePromotions(now, this.promotionTtlMs)) {
+      const locale = this.getLocale(item.chatId);
+      const expiredNumber = item.expired.userId.split('@')[0] ?? '';
+      const nextNumber = item.promoted?.userId.split('@')[0] ?? '';
+      const text = item.promoted
+        ? t(locale, 'promotionExpiredNext', expiredNumber, item.eventTitle, nextNumber)
+        : t(locale, 'promotionExpired', expiredNumber, item.eventTitle);
+      const mentions = item.promoted ? [item.expired.userId, item.promoted.userId] : [item.expired.userId];
+      this.sendMessage(item.chatId, text, mentions).catch(console.error);
+    }
+  }
+
   private tick() {
-    const events = this.db.getActiveTimedEvents();
     const now = this.nowFn();
+    this.expirePromotions(now);
+    const events = this.db.getActiveTimedEvents();
     const utcDate = new Date(now);
     const utcHour = utcDate.getUTCHours();
     const utcMin = utcDate.getUTCMinutes();

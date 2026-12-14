@@ -75,6 +75,8 @@ export interface MessageTemplates {
 
   // Promotion
   slotOpened: (mention: string, title: string) => string;
+  promotionExpired: (mention: string, title: string) => string;
+  promotionExpiredNext: (mention: string, title: string, nextMention: string) => string;
 
   // Invite
   inviteUsage: () => string;
@@ -176,6 +178,8 @@ const messages: Record<Locale, MessageTemplates> = {
     statusCountdown: (countdown) => `⏱ In ${countdown}`,
     statusCountdownSoon: () => `⏱ Starting soon!`,
     slotOpened: (mention, title) => `🔊 Attention @${mention}! A slot opened up for "${title}".\nReply with !join to confirm or !leave to decline.`,
+    promotionExpired: (mention, title) => `⏰ @${mention} did not confirm the spot in "${title}" in time, so it has been released.`,
+    promotionExpiredNext: (mention, title, nextMention) => `⏰ @${mention} did not confirm the spot in "${title}" in time, so it passed to @${nextMention}.\n@${nextMention}: reply with !join to confirm or !leave to decline.`,
     inviteUsage: () => 'Usage: !invite "Guest Name"',
     guestJoined: (guestName, inviterName, title) => `✅ ${guestName} (invited by ${inviterName}) has joined "${title}".`,
     guestJoinedWaitlist: (guestName, inviterName, title) => `⏳ ${guestName} (invited by ${inviterName}) has been added to the waitlist for "${title}".`,
@@ -278,6 +282,8 @@ const messages: Record<Locale, MessageTemplates> = {
     statusCountdown: (countdown) => `⏱ En ${countdown}`,
     statusCountdownSoon: () => `⏱ ¡Empieza pronto!`,
     slotOpened: (mention, title) => `🔊 ¡Atención @${mention}! Se ha liberado una plaza en "${title}".\nResponde con !unirse para confirmar o !salir para rechazar.`,
+    promotionExpired: (mention, title) => `⏰ @${mention} no confirmó su plaza en "${title}" a tiempo, así que se ha liberado.`,
+    promotionExpiredNext: (mention, title, nextMention) => `⏰ @${mention} no confirmó su plaza en "${title}" a tiempo, así que pasa a @${nextMention}.\n@${nextMention}: responde con !unirse para confirmar o !salir para rechazar.`,
     inviteUsage: () => 'Uso: !invitar "Nombre del Invitado"',
     guestJoined: (guestName, inviterName, title) => `✅ ${guestName} (invitado/a por ${inviterName}) se ha unido a "${title}".`,
     guestJoinedWaitlist: (guestName, inviterName, title) => `⏳ ${guestName} (invitado/a por ${inviterName}) ha sido añadido/a a la lista de espera de "${title}".`,

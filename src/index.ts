@@ -12,7 +12,7 @@ import { DatabaseManager } from './Database.js';
 import { EventService } from './EventService.js';
 import { CommandHandler } from './CommandHandler.js';
 import { rememberMemberName } from './memberNames.js';
-import { Scheduler } from './Scheduler.js';
+import { Scheduler, DEFAULT_PROMOTION_TTL_MS } from './Scheduler.js';
 import { ConnectionManager } from './connection/ConnectionManager.js';
 import { createAuthStateProvider, type ClosableAuthStateProvider } from './connection/sqliteAuth.js';
 import { createNotifierFromEnv, NotifierConfigError } from './notify/config.js';
@@ -34,6 +34,21 @@ function readPhoneNumber(): string | undefined {
     return undefined;
   }
   return raw;
+}
+
+/**
+ * Reads PROMOTION_TIMEOUT_HOURS: how long a freed spot waits for its offered
+ * person. Unset means 8 hours; 0 turns expiry off.
+ */
+function readPromotionTimeoutMs(): number {
+  const raw = process.env['PROMOTION_TIMEOUT_HOURS']?.trim();
+  if (!raw) return DEFAULT_PROMOTION_TTL_MS;
+  const hours = Number(raw);
+  if (!Number.isFinite(hours) || hours < 0) {
+    console.warn('PROMOTION_TIMEOUT_HOURS must be a number of hours (0 disables); using 8.');
+    return DEFAULT_PROMOTION_TTL_MS;
+  }
+  return hours * 3_600_000;
 }
 
 class WhatsAppBot {
@@ -84,7 +99,10 @@ class WhatsAppBot {
     if (!isLatest) console.error('Could not fetch the live WhatsApp Web version; using the bundled one:', error);
     return makeWASocket({
       version,
-      logger: pino({ level: 'silent' }),
+      // Warnings and errors only: silent hid every Baileys problem from the logs.
+      logger: pino({ level: 'warn' }),
+      // Stay offline so a phone sharing this account still gets its notifications.
+      markOnlineOnConnect: false,
       auth,
       syncFullHistory: false,
       generateHighQualityLinkPreview: false,
@@ -121,8 +139,10 @@ class WhatsAppBot {
     this.scheduler = new Scheduler(
       this.db,
       this.eventService,
-      async (chatId, text) => { await sock.sendMessage(chatId, { text }); },
+      async (chatId, text, mentions) => { await sock.sendMessage(chatId, mentions ? { text, mentions } : { text }); },
       chatId => this.db.getLocale(chatId),
+      Date.now,
+      readPromotionTimeoutMs(),
     );
     this.scheduler.start();
   }

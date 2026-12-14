@@ -29,6 +29,8 @@ export interface Participant {
   invited_by_name?: string;
   joined_at: string;
   cheer_resolved_at?: string;
+  /** ISO time the participant was offered a freed spot; set only while `pending_promotion`. */
+  promoted_at?: string | null;
 }
 
 /** One past event in a group, flagged with whether a given user attended it. */
@@ -47,7 +49,7 @@ export interface ParticipationRow {
  */
 const ATTENDED_STATUSES = ['joined'] as const;
 
-const CURRENT_SCHEMA_VERSION = 5;
+const CURRENT_SCHEMA_VERSION = 6;
 
 export class DatabaseManager {
   private db: Database.Database;
@@ -158,6 +160,20 @@ export class DatabaseManager {
         ORDER BY id DESC;
       `);
     }
+
+    if (version < 6) {
+      // When a freed spot was offered, so an unanswered offer can expire.
+      // Offers already open at upgrade time start their clock now rather than
+      // expiring on the first tick.
+      // The column check keeps a rollback followed by a re-deploy from failing
+      // with "duplicate column name": an older release rewrites the recorded
+      // schema version but leaves the column behind.
+      const columns = this.db.prepare(`PRAGMA table_info(participants)`).all() as Array<{ name: string }>;
+      if (!columns.some(c => c.name === 'promoted_at')) {
+        this.db.exec(`ALTER TABLE participants ADD COLUMN promoted_at TEXT;`);
+      }
+      this.db.prepare(`UPDATE participants SET promoted_at = ? WHERE status = 'pending_promotion'`).run(new Date().toISOString());
+    }
   }
 
   getMemberNames(): [string, string][] {
@@ -246,8 +262,29 @@ export class DatabaseManager {
     return this.db.prepare(`SELECT * FROM participants WHERE event_id = ? AND user_id = ? AND status NOT IN ('withdrawn')`).get(eventId, userId) as Participant | undefined;
   }
 
-  updateParticipantStatus(eventId: number | bigint, userId: string, status: Participant['status']) {
-    return this.db.prepare(`UPDATE participants SET status = ? WHERE event_id = ? AND user_id = ? AND status NOT IN ('withdrawn')`).run(status, eventId, userId);
+  updateParticipantStatus(eventId: number | bigint, userId: string, status: Participant['status'], at: Date = new Date()) {
+    // The offer clock runs only while a spot is on offer.
+    const promotedAt = status === 'pending_promotion' ? at.toISOString() : null;
+    return this.db.prepare(`UPDATE participants SET status = ?, promoted_at = ? WHERE event_id = ? AND user_id = ? AND status NOT IN ('withdrawn')`).run(status, promotedAt, eventId, userId);
+  }
+
+  /**
+   * Offers that went unanswered since `cutoffIso`, on events still open for
+   * changes. Once the teams are drawn a pending person is already in a team,
+   * so those events are left alone.
+   */
+  getStalePromotions(cutoffIso: string): Array<Participant & { chat_id: string; event_title: string }> {
+    return this.db.prepare(`
+      SELECT p.*, e.chat_id AS chat_id, e.title AS event_title
+      FROM participants p
+      JOIN events e ON e.id = p.event_id
+      WHERE p.status = 'pending_promotion'
+        AND p.promoted_at IS NOT NULL
+        AND p.promoted_at <= ?
+        AND e.status = 'active'
+        AND COALESCE(e.groups_triggered, 0) = 0
+      ORDER BY p.promoted_at ASC, p.id ASC
+    `).all(cutoffIso) as Array<Participant & { chat_id: string; event_title: string }>;
   }
 
   /**
@@ -292,8 +329,9 @@ export class DatabaseManager {
   /**
    * Concludes an event, settling any kept promotion as a confirmed spot first.
    *
-   * A `pending_promotion` participant was offered a freed spot and never
-   * declined it, so they kept it: the slot was counted against the event's
+   * A `pending_promotion` participant was offered a freed spot and has not
+   * declined it, so they kept it (an unanswered offer older than the promotion
+   * timeout is withdrawn by the scheduler before it gets this far): the slot was counted against the event's
    * capacity, they were listed among the participants, and `makeGroups` drew
    * them into the teams. Declining turns the row into `withdrawn` instead, so
    * anything still pending when the event ends really did take part. Settling
