@@ -51,19 +51,19 @@ export interface NotifierSetup {
  * The console channel is always included; Telegram is optional.
  */
 export function createNotifierFromEnv(env: Env = process.env): NotifierSetup {
-  const remote = [buildTelegram(env)].filter((c): c is Notifier => c !== null);
+  const telegram = buildTelegram(env);
 
   if (REMOVED_EMAIL_KEYS.some(key => read(env, key))) {
     console.warn('Email alerts were removed; the NOTIFY_SMTP_* / NOTIFY_EMAIL_* settings are ignored. Use Telegram.');
   }
-  if (remote.length === 0) {
+  if (!telegram) {
     console.warn(
       'No remote alert channel configured (Telegram). Re-link instructions will only be ' +
         'printed to the log. See .env.example.',
     );
   }
   return {
-    notifier: new CompositeNotifier([new ConsoleNotifier(), ...remote]),
-    hasRemoteChannels: remote.length > 0,
+    notifier: new CompositeNotifier(telegram ? [new ConsoleNotifier(), telegram] : [new ConsoleNotifier()]),
+    hasRemoteChannels: telegram !== null,
   };
 }

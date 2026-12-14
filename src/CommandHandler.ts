@@ -1,11 +1,11 @@
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
-import { holdsSpot, type DatabaseManager } from './Database.js';
+import { holdsSpot, type DatabaseManager, type Participant } from './Database.js';
 import { renderMessage, t, type Locale, type MessageTemplates } from './i18n.js';
 import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
-import { formatPeriod, localToUtc, formatEventDate, formatCountdown, parseOffsetToMinutes, parsePeriodToDays, parsePositiveInt, formatGroups } from './formatters.js';
+import { formatPeriod, localToUtc, formatEventDate, formatCountdown, parseCloseAndGroupFlag, parsePeriodToDays, parsePositiveInt, formatGroups } from './formatters.js';
 import { buildLeaderboard, rankMarker, STATS_TOP, type LeaderboardRow } from './stats.js';
 import { collectMemberJids, findParticipant, rememberMemberName, resolveMemberName } from './memberNames.js';
 
@@ -191,13 +191,7 @@ export class CommandHandler {
       }
       eventAt = utc;
       timezone = tz;
-
-      // Scan for --close-and-group flag anywhere in remaining args
-      const flagIdx = args.indexOf('--close-and-group');
-      if (flagIdx !== -1 && args[flagIdx + 1]) {
-        const mins = parseOffsetToMinutes(args[flagIdx + 1]!);
-        if (mins !== null && mins > 0) closeAndGroupOffsetMin = mins;
-      }
+      closeAndGroupOffsetMin = parseCloseAndGroupFlag(args);
     }
 
     const result = this.eventService.createEvent(chatId, title, slots, userId, eventAt, timezone, closeAndGroupOffsetMin);
@@ -219,14 +213,7 @@ export class CommandHandler {
       return await this.safeReply(msg, chatId, sock, t(locale, 'rescheduleUsage'));
     }
 
-    let closeAndGroupOffsetMin: number | undefined;
-    const flagIdx = args.indexOf('--close-and-group');
-    if (flagIdx !== -1 && args[flagIdx + 1]) {
-      const mins = parseOffsetToMinutes(args[flagIdx + 1]!);
-      if (mins !== null && mins > 0) closeAndGroupOffsetMin = mins;
-    }
-
-    const result = this.eventService.rescheduleEvent(chatId, utc, tz, closeAndGroupOffsetMin);
+    const result = this.eventService.rescheduleEvent(chatId, utc, tz, parseCloseAndGroupFlag(args));
     await this.replyResult(msg, chatId, sock, result, locale);
   }
 
@@ -503,8 +490,8 @@ export class CommandHandler {
       return await this.replyResult(msg, chatId, sock, result, locale);
     }
     const data = result.data!;
-    const joined = data.participants.filter((p: any) => holdsSpot(p.status));
-    const waitlisted = data.participants.filter((p: any) => p.status === 'waitlisted');
+    const joined = data.participants.filter(p => holdsSpot(p.status));
+    const waitlisted = data.participants.filter(p => p.status === 'waitlisted');
 
     let text = `${t(locale, 'statusHeader', data.title)}\n`;
     text += `${t(locale, 'statusSlots', joined.length, data.slots)}\n`;
@@ -521,15 +508,15 @@ export class CommandHandler {
     }
 
     text += `\n${t(locale, 'statusParticipants')}\n`;
-    joined.forEach((p: any, i: number) => {
-      const displayName = p.invited_by ? t(locale, 'statusGuest', p.user_name, p.invited_by_name || 'Admin') : p.user_name;
-      text += `${i + 1}. ${displayName} ${p.status === 'pending_promotion' ? t(locale, 'statusPendingTag') : ''}\n`;
+    const displayName = (p: Participant) =>
+      p.invited_by ? t(locale, 'statusGuest', p.user_name, p.invited_by_name || 'Admin') : p.user_name;
+    joined.forEach((p, i) => {
+      text += `${i + 1}. ${displayName(p)} ${p.status === 'pending_promotion' ? t(locale, 'statusPendingTag') : ''}\n`;
     });
     if (waitlisted.length > 0) {
       text += `\n${t(locale, 'statusWaitlist')}\n`;
-      waitlisted.forEach((p: any, i: number) => {
-        const displayName = p.invited_by ? t(locale, 'statusGuest', p.user_name, p.invited_by_name || 'Admin') : p.user_name;
-        text += `${i + 1}. ${displayName}\n`;
+      waitlisted.forEach((p, i) => {
+        text += `${i + 1}. ${displayName(p)}\n`;
       });
     }
     await this.safeReply(msg, chatId, sock, text);

@@ -42,14 +42,14 @@ function readPhoneNumber(): string | undefined {
 
 /**
  * Reads PROMOTION_TIMEOUT_HOURS: how long a freed spot waits for its offered
- * person. Unset means 8 hours; 0 turns expiry off.
+ * person. Unset uses DEFAULT_PROMOTION_TTL_MS; 0 turns expiry off.
  */
 function readPromotionTimeoutMs(): number {
   const raw = process.env['PROMOTION_TIMEOUT_HOURS']?.trim();
   if (!raw) return DEFAULT_PROMOTION_TTL_MS;
   const hours = Number(raw);
   if (!Number.isFinite(hours) || hours < 0) {
-    console.warn('PROMOTION_TIMEOUT_HOURS must be a number of hours (0 disables); using 8.');
+    console.warn('PROMOTION_TIMEOUT_HOURS must be a number of hours (0 disables); using the default.');
     return DEFAULT_PROMOTION_TTL_MS;
   }
   return hours * 3_600_000;
