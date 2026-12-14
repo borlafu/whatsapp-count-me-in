@@ -22,7 +22,7 @@ export interface ExpiredPromotion {
 
 export interface ServiceResult {
   success: boolean;
-  messageKey: string;
+  messageKey: keyof MessageTemplates;
   params?: any[];
   mentions?: string[];
   showStatus?: boolean;
@@ -370,7 +370,7 @@ export class EventService {
       : undefined;
     this.db.withdrawParticipant(event.id, participant.user_id);
 
-    let messageKey = 'withdrawn';
+    let messageKey: keyof MessageTemplates = 'withdrawn';
     let params: any[] = [participant.user_id.split('@')[0], event.title];
     let mentions: string[] = [participant.user_id];
 
@@ -527,7 +527,8 @@ export class EventService {
     const participants = this.db.getParticipants(event.id);
     return {
       success: true,
-      messageKey: 'status',
+      messageKey: 'statusHeader',
+      params: [event.title],
       data: {
         title: event.title,
         slots: event.slots,
