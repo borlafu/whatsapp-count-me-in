@@ -1,4 +1,4 @@
-import { DatabaseManager, type Participant, type WhatsAppEvent } from './Database.js';
+import { DatabaseManager, holdsSpot, type Participant, type WhatsAppEvent } from './Database.js';
 import type { Locale, MessageTemplates } from './i18n.js';
 import { formatEventDate, formatAbsenceGap, addDaysLocal } from './formatters.js';
 import { t } from './i18n.js';
@@ -199,7 +199,7 @@ export class EventService {
     }
 
     const participants = this.db.getParticipants(event.id);
-    const joinedCount = participants.filter((p: Participant) => p.status === 'joined' || p.status === 'pending_promotion').length;
+    const joinedCount = participants.filter((p: Participant) => holdsSpot(p.status)).length;
 
     if (!forceWaitlist && joinedCount < event.slots) {
       // Build the cheer before inserting, so isCheerResolved is read against the
@@ -244,7 +244,7 @@ export class EventService {
 
     const guestId = `guest:${Date.now()}:${inviterId.split('@')[0]}`;
     const participants = this.db.getParticipants(event.id);
-    const joinedCount = participants.filter((p: Participant) => p.status === 'joined' || p.status === 'pending_promotion').length;
+    const joinedCount = participants.filter((p: Participant) => holdsSpot(p.status)).length;
 
     if (joinedCount < event.slots) {
       this.db.addParticipant(event.id, guestId, guestName, 'joined', inviterId, inviterName);
@@ -284,7 +284,7 @@ export class EventService {
   private displayList(eventId: number | bigint): Participant[] {
     const participants = this.db.getParticipants(eventId);
     return [
-      ...participants.filter(p => p.status === 'joined' || p.status === 'pending_promotion'),
+      ...participants.filter(p => holdsSpot(p.status)),
       ...participants.filter(p => p.status === 'waitlisted'),
     ];
   }
@@ -364,7 +364,7 @@ export class EventService {
     // The warning is second person ("you have lost your streak"), so it is only
     // for someone who chose to leave — never for a member an admin removed.
     const isSelfWithdrawal = !requesterId || requesterId === participant.user_id;
-    const heldASpot = oldStatus === 'joined' || oldStatus === 'pending_promotion';
+    const heldASpot = holdsSpot(oldStatus);
     const streakLoss = isSelfWithdrawal && heldASpot
       ? this.buildStreakLoss(event.chat_id, participant.user_id)
       : undefined;
@@ -397,7 +397,7 @@ export class EventService {
 
     if (streakLoss) result.streakLoss = streakLoss;
 
-    if (oldStatus === 'joined' || oldStatus === 'pending_promotion') {
+    if (holdsSpot(oldStatus)) {
       const next = this.db.getNextInWaitlist(event.id);
       if (next) {
         this.db.updateParticipantStatus(event.id, next.user_id, 'pending_promotion');
@@ -447,7 +447,7 @@ export class EventService {
     if (newSlots <= 0) return { success: false, messageKey: 'resizeInvalidSlots' };
 
     const participants = this.db.getParticipants(event.id);
-    const joined = participants.filter(p => p.status === 'joined' || p.status === 'pending_promotion');
+    const joined = participants.filter(p => holdsSpot(p.status));
 
     if (newSlots < joined.length) {
       // Downsize: move last-joined participants to waitlist (in reverse order so earliest-demoted ends up first in waitlist)
@@ -541,7 +541,7 @@ export class EventService {
 
   makeGroups(eventId: number, membersPerGroup: number = 4): Participant[][] {
     const participants = this.db.getParticipants(eventId);
-    const joined = participants.filter(p => p.status === 'joined' || p.status === 'pending_promotion');
+    const joined = participants.filter(p => holdsSpot(p.status));
 
     if (joined.length === 0) return [];
 

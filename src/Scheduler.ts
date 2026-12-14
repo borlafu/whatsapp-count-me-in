@@ -1,4 +1,4 @@
-import type { DatabaseManager, WhatsAppEvent } from './Database.js';
+import { holdsSpot, type DatabaseManager, type WhatsAppEvent } from './Database.js';
 import type { EventService } from './EventService.js';
 import { t, type Locale } from './i18n.js';
 import { formatCountdown, formatEventDate, formatGroups, formatPeriod } from './formatters.js';
@@ -124,7 +124,7 @@ export class Scheduler {
 
       this.db.setLastReminderDate(event.id, todayStr);
       const participants = this.db.getParticipants(event.id);
-      const joinedCount = participants.filter(p => p.status === 'joined' || p.status === 'pending_promotion').length;
+      const joinedCount = participants.filter(p => holdsSpot(p.status)).length;
       const available = event.slots - joinedCount;
       const countdown = formatCountdown(msUntilEvent);
       this.sendMessage(event.chat_id, t(locale, 'reminderMessage', event.title, available, event.slots, countdown))
