@@ -3,9 +3,10 @@ module.exports = {
     {
       name: 'whatsapp-count-me-in',
       script: 'node',
-      // --env-file loads alert credentials from .env (see .env.example). Node
+      // --max-semi-space-size=1 shrinks V8's young generation (about 10 MB less RSS,
+      // slightly more frequent GC). --env-file loads alert credentials from .env (see .env.example). Node
       // ignores the flag silently if the file is missing, so it stays optional.
-      args: '--env-file-if-exists=.env dist/index.js',
+      args: '--max-semi-space-size=1 --env-file-if-exists=.env dist/index.js',
       watch: false,
       autorestart: true,
       restart_delay: 5000,       // wait 5s before restarting after a crash

@@ -38,7 +38,7 @@ export interface ConnectionManagerDeps {
   notifier: Notifier;
   /** Digits only, with country code and no `+`. Enables pairing-code delivery. */
   phoneNumber?: string | undefined;
-  /** True when Telegram/email carry alerts too; hides the terminal QR when a pairing code covers it. */
+  /** True when Telegram carries alerts too; hides the terminal QR when a pairing code covers it. */
   hasRemoteChannels?: boolean;
   now?: () => number;
   random?: () => number;
@@ -157,7 +157,7 @@ export class ConnectionManager {
     this.downSince = null;
     this.hasSentDownAlert = false;
     // The final message follows the edit that closes the re-link alert, so it
-    // arrives last (and is the one email an email-only operator gets).
+    // arrives last.
     void this.pairing.reset('linked').then(hadRelinkAlert => {
       if (!hadRelinkAlert && !wasReportedDown) return;
       return this.notify('WhatsApp bot back online', 'The connection was restored. No action needed.');

@@ -89,7 +89,7 @@ Bot (an hour before kick-off):
 
 - **Low profile**: designed for a 1 GB machine and typically under 100 MB of RAM; the Docker image is about 90 MB.
 - **Self-healing connection**: transient drops reconnect with exponential backoff. When the session is unusable (logged out, replaced by another WhatsApp Web session, corrupted credentials) the bot resets its credentials and starts a new pairing session on its own.
-- **Re-link alerts**: the pairing code and QR code go to Telegram and/or email, plus an alert when the bot has been offline for more than five minutes and another when it recovers. On Telegram the code comes with a one-tap copy button, and rotating codes update a single message.
+- **Re-link alerts**: the pairing code and QR code go to Telegram, plus an alert when the bot has been offline for more than five minutes and another when it recovers. On Telegram the code comes with a one-tap copy button, and rotating codes update a single message.
 
 ## Commands
 
@@ -175,18 +175,18 @@ fill in what you need; `pnpm start` and the PM2 setup both load `.env` automatic
 | `BACKUP_DIR` | Where backups are written. Default `backups/`. |
 | `HEARTBEAT_FILE` | Heartbeat file the Docker healthcheck reads. Default: a file in the system temp folder. |
 | `NOTIFY_TELEGRAM_BOT_TOKEN` / `NOTIFY_TELEGRAM_CHAT_ID` | Sends alerts (and the QR image) through a Telegram bot. |
-| `NOTIFY_SMTP_HOST` / `NOTIFY_SMTP_PORT` / `NOTIFY_SMTP_SECURE` / `NOTIFY_SMTP_USER` / `NOTIFY_SMTP_PASS` / `NOTIFY_EMAIL_FROM` / `NOTIFY_EMAIL_TO` | Sends the same alerts by email over any SMTP server. |
 
-Both channels can be enabled at once. A partially configured channel is rejected at startup so
-alerts never fail silently. Every alert is also written to the process log, so with no channel
+A partially configured Telegram channel is rejected at startup so alerts never fail silently.
+Email alerts were removed; leftover `NOTIFY_SMTP_*` / `NOTIFY_EMAIL_*` settings are ignored with a
+warning. Every alert is also written to the process log, so with no channel
 configured you still get the instructions there, which is fine for local development.
 
 The QR code is rendered in the terminal only when it is the sole way in: no remote channel, no
-`WA_PHONE_NUMBER`, or the pairing code could not be requested. With Telegram or email plus a
+`WA_PHONE_NUMBER`, or the pairing code could not be requested. With Telegram plus a
 phone number configured, the log carries the pairing code and the QR image stays off disk.
 
 > **Security:** a QR code or pairing code grants full control of the linked WhatsApp account.
-> Point alerts at a private Telegram chat and a mailbox you control, and keep `.env` out of
+> Point alerts at a private Telegram chat you control, and keep `.env` out of
 > version control.
 
 ## Connection recovery
@@ -253,5 +253,4 @@ copy of the bot against the same session: WhatsApp treats it as a replaced login
 
 [Baileys](https://github.com/WhiskeySockets/Baileys) (WhatsApp Web protocol),
 [better-sqlite3](https://github.com/WiseLibs/better-sqlite3),
-[nodemailer](https://github.com/nodemailer/nodemailer) and
 [pm2](https://github.com/Unitech/pm2). MIT licensed.

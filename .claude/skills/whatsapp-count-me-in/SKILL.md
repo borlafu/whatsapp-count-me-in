@@ -6,7 +6,7 @@ description: Conventions for this repo — module naming, ESM import style, test
 # whatsapp-count-me-in conventions
 
 ## Modules
-- Class modules are PascalCase (`CommandHandler.ts`, `EventService.ts`, `notify/EmailNotifier.ts`); function and utility modules are camelCase (`formatters.ts`, `memberNames.ts`, `connection/classify.ts`).
+- Class modules are PascalCase (`CommandHandler.ts`, `EventService.ts`, `notify/TelegramNotifier.ts`); function and utility modules are camelCase (`formatters.ts`, `memberNames.ts`, `connection/classify.ts`).
 - ESM with `"module": "nodenext"`: relative imports carry the `.js` extension — `import { t } from './i18n.js'`.
 - Named exports only; the repo has no default exports.
 

@@ -259,15 +259,4 @@ describe('Pairing', () => {
 
     expect(alerts[0]?.body).not.toContain('session was lost');
   });
-
-  it('offers a brief for channels that cannot update: manual re-link, no code', async () => {
-    const pairing = new Pairing(notifier, '34600111222');
-
-    await pairing.reset('superseded', 'Logged out');
-    await pairing.handleQr('2@abc', sock);
-
-    expect(alerts[0]?.brief).toContain('Logged out');
-    expect(alerts[0]?.brief).toContain('Link with phone number instead');
-    expect(alerts[0]?.brief).not.toContain('ABCD1234');
-  });
 });
