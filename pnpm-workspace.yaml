@@ -7,7 +7,7 @@ overrides:
   protobufjs: ^7.5.5
 
 # Baileys' optional better-sqlite3 peer stops at 12.x; useSqliteAuthState was
-# exercised against 13.x (set/get/list/clear, reopen, migrateAuthState).
+# exercised against 13.x (set/get/list/clear, reopen) and runs in production.
 peerDependencyRules:
   allowedVersions:
     '@whiskeysockets/baileys>better-sqlite3': '13'

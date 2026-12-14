@@ -58,9 +58,14 @@ bot. Take your own copy before upgrades that touch the session, as above.
 
 ### Auth storage (`auth.db`)
 
-The session lives in `.auth_info_baileys/auth.db` (SQLite, WAL mode). Older installs used a folder of
-JSON files; the first start after upgrading migrates them into `auth.db` and moves the old files to
-`.auth_info_baileys/legacy-multifile/` (kept, never deleted). If the migration fails, the bot keeps
-running on the old files and sends an alert; it retries on the next restart. Once the bot has run
-stably for a release, `legacy-multifile/` can be deleted. Do not move its files back: the session
-advances in `auth.db`, so a stale copy can break decryption.
+The session lives in `.auth_info_baileys/auth.db` (SQLite, WAL mode). The bot no longer reads the
+folder of JSON files that older releases used (`creds.json` and friends). If it finds a `creds.json`
+next to `auth.db` it logs a warning and ignores it.
+
+**Upgrading an install that still has the JSON files:** run it once on the release that migrates
+them (commit `6e5ce81`, PR #159). That start copies the session into `auth.db`, verifies it, and
+moves the old files to `.auth_info_baileys/legacy-multifile/`. Then upgrade to the current release.
+Skipping that step does not damage anything, but the bot starts a new pairing session and asks you
+to link the device again. Do not move files back out of `legacy-multifile/`: the session advances in
+`auth.db`, so a stale copy can break decryption. The folder is safe to delete once the bot has run
+stably for a while.
