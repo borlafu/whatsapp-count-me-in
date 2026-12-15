@@ -3,7 +3,7 @@
  * surrounding whitespace ignored, so "Juanlú" and " juanlu " compare equal.
  * Spanish names are routinely typed without their accents in a hurry.
  */
-const fold = (name: string): string =>
+export const fold = (name: string): string =>
   name.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
 
 /**

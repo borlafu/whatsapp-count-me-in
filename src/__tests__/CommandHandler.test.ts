@@ -181,6 +181,15 @@ describe('CommandHandler', () => {
       expect(db.getEventMedals(id)).toHaveLength(4);
     });
 
+    it('keeps the typed order when WhatsApp lists the mentions in another order', async () => {
+      finishedPool();
+
+      await handler.handleCommand(createMentionMsg('!result Marta @luis Pepe @ana', [ana, luis]), mockSock);
+
+      expect(lastReply()).toContain('🥇 Marta & Luis');
+      expect(lastReply()).toContain('🥈 Pepe & Ana');
+    });
+
     it('refuses a non-admin and records nothing', async () => {
       const id = finishedPool();
 
