@@ -686,3 +686,62 @@ describe('holdsSpot', () => {
     expect(holdsSpot(status)).toBe(false);
   });
 });
+
+describe('DatabaseManager medals', () => {
+  const chat = 'chat@g.us';
+  const medalRows = (eventId: number) => [
+    { event_id: eventId, user_id: 'ana', user_name: 'Ana', medal: 'gold' as const },
+    { event_id: eventId, user_id: 'luis', user_name: 'Luis', medal: 'gold' as const },
+    { event_id: eventId, user_id: 'guest:1:x', user_name: 'Guest', medal: 'silver' as const },
+    { event_id: eventId, user_id: 'pepe', user_name: 'Pepe', medal: 'silver' as const },
+  ];
+
+  function concluded(db: DatabaseManager, chatId = chat): number {
+    const id = Number(db.createEvent(chatId, 'Padel', 8, true, 'admin', '2026-03-01T18:00:00Z', 'UTC'));
+    db.concludeEvent(id);
+    return id;
+  }
+
+  it('finds the newest concluded event, skipping the active one', () => {
+    const db = new DatabaseManager(':memory:');
+    concluded(db);
+    const latest = concluded(db);
+    db.createEvent(chat, 'Next', 8, true, 'admin');
+
+    expect(db.getLastConcludedEvent(chat)!.id).toBe(latest);
+  });
+
+  it('stores an event result and replaces it when recorded again', () => {
+    const db = new DatabaseManager(':memory:');
+    const id = concluded(db);
+    db.setEventMedals(id, medalRows(id));
+
+    const swapped = medalRows(id).map(r => ({ ...r, medal: r.medal === 'gold' ? 'silver' as const : 'gold' as const }));
+    db.setEventMedals(id, swapped);
+
+    const golds = db.getEventMedals(id).filter(r => r.medal === 'gold').map(r => r.user_id);
+    expect(golds.sort()).toEqual(['guest:1:x', 'pepe']);
+    expect(db.getEventMedals(id)).toHaveLength(4);
+  });
+
+  it('counts pools per chat and leaves guests and other chats out of the medals', () => {
+    const db = new DatabaseManager(':memory:');
+    const id = concluded(db);
+    const other = concluded(db, 'other@g.us');
+    db.setEventMedals(id, medalRows(id));
+    db.setEventMedals(other, medalRows(other));
+
+    const { pools, medals } = db.getChatMedals(chat);
+
+    expect(pools).toBe(1);
+    expect(medals.map(m => m.user_id)).toEqual(['ana', 'luis', 'pepe']);
+  });
+
+  it('does not count a pool whose medals all went to guests', () => {
+    const db = new DatabaseManager(':memory:');
+    const id = concluded(db);
+    db.setEventMedals(id, medalRows(id).map((r, i) => ({ ...r, user_id: `guest:${i}:x` })));
+
+    expect(db.getChatMedals(chat)).toEqual({ pools: 0, medals: [] });
+  });
+});

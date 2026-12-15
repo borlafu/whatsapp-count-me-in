@@ -82,6 +82,7 @@ Bot (an hour before kick-off):
 
 - **Participation cheers**: a welcome for first-timers, streak milestones (3, 5, then every 10th event), a "welcome back" after a long absence, and a heads-up when someone with a streak withdraws. Cancelled events never count towards anyone's history.
 - **Attendance leaderboard**: `!stats` ranks the group's most regular members by finished events attended, with current streaks, and shows you your own place if you are outside the top five.
+- **Pool results and medals**: after a padel pool, an admin records the two couples that finished on the top court with `!result @a @b @c @d`: the first couple gets gold, the second silver. `!medals` ranks the group by golds, then silvers, and `!stats` rows show each person's medal count.
 - **Forgiving commands**: a command never runs with arguments it does not understand, a near-miss like `!salirr` gets a "did you mean" reply, and ordinary `!` chatter stays ignored.
 - **English and Spanish**, switchable per group, with Spanish command aliases (`!crear`, `!unirse`, `!salir`, …).
 
@@ -114,11 +115,13 @@ Everything works in English or Spanish. `Admin` means group admins only.
 | `!invite "Guest Name"` / `!invite @member …` | Sign up a guest, or the members you mention exactly as if they had sent `!join`. Any member can do this. |
 | `!leave [index \| name \| @member]` | Withdraw. With no argument it withdraws you; otherwise whoever you name (a `!status` number, a name, an @mention). You can remove yourself and your own guests; admins can remove anyone. A name matching more than one person is refused so nothing is removed by accident. |
 | `!status` | List participants and the waitlist, with a countdown for scheduled events. |
-| `!stats` | Attendance leaderboard for the group: top five by finished events attended, with current streaks, plus your own place. Only scheduled events that have finished count. Also `!ranking` and `!leaderboard`; Spanish: `!estadisticas`, `!clasificacion`. |
+| `!stats` | Attendance leaderboard for the group: top five by finished events attended, with current streaks, plus your own place. Only scheduled events that have finished count. Rows show medal counts from `!result` (`· 2🥇 1🥈`). Also `!ranking` and `!leaderboard`; Spanish: `!estadisticas`, `!clasificacion`. |
+| `!result [@gold1 @gold2 @silver1 @silver2]` | **Admin to record; anyone can read.** Record the last finished event's pool result: the couple that won the top court first (gold), then the couple that lost it (silver). Use @mentions or typed names of people who held a spot (quote a name with spaces; guests work by name). Sending it again replaces the result. With no names it shows the last result. Also `!results`; Spanish: `!resultado`, `!resultados`. |
+| `!medals` | Medal leaderboard for the group: top five by golds, then silvers, plus your own place. Guests are left out. Spanish: `!medallas`, `!medallero`. |
 | `!help` | Show the command list. |
 
 **Spanish aliases**: `!crear`, `!unirse` (`!unirme`, `!apuntame`, `!entrar`, …), `!espera`, `!salir`
-(`!fuera`, `!quitar`), `!estado`, `!estadisticas`, `!cancelar`, `!concluir`, `!plazas`, `!renombrar`, `!idioma`,
+(`!fuera`, `!quitar`), `!estado`, `!estadisticas`, `!resultado`, `!medallero`, `!cancelar`, `!concluir`, `!plazas`, `!renombrar`, `!idioma`,
 `!invitar`, `!grupos` (`!sorteo`), `!reprogramar`, `!repetir`, `!autorepetir`, `!recordatorios`, `!ayuda`. English
 shortcuts such as `!in`, `!out` and `!info` work too.
 

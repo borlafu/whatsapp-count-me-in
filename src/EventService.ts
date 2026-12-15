@@ -4,6 +4,8 @@ import { formatEventDate, formatAbsenceGap, addDaysLocal } from './formatters.js
 import { t } from './i18n.js';
 import { findByName } from './nameMatch.js';
 import { summarizeHistory, selectJoinCheer, STREAK_LOSS_MIN } from './participation.js';
+import { COUPLE_SIZE, RESULT_SLOTS, type ResultTarget } from './results.js';
+import type { MedalRow } from './stats.js';
 
 export interface StatusData {
   title: string;
@@ -537,6 +539,63 @@ export class EventService {
         timezone: event.timezone,
       }
     };
+  }
+
+  /**
+   * Records the pool result of the chat's last finished event: the first
+   * couple named gets gold, the second silver. Timed events conclude at their
+   * start time, so by the end of play this is the pool just played, even when
+   * auto-repeat has already opened the next one. Recording again replaces it.
+   *
+   * Every name must point at exactly one person who held a spot in that event;
+   * anything else rejects the whole result rather than record part of it.
+   */
+  recordResult(chatId: string, targets: readonly ResultTarget[]): ServiceResult {
+    const locale = this.db.getLocale(chatId);
+    if (targets.length !== RESULT_SLOTS) return { success: false, messageKey: 'resultNeedsFour', locale };
+
+    const event = this.db.getLastConcludedEvent(chatId);
+    if (!event) return { success: false, messageKey: 'resultNoEvent', locale };
+
+    const players = this.db.getParticipants(event.id).filter(p => holdsSpot(p.status));
+    const chosen: Participant[] = [];
+    for (const target of targets) {
+      // A mention names one member exactly: if they did not play, a player
+      // with a similar name must not take their medal.
+      const matches = target.userIds.length > 0
+        ? players.filter(p => target.userIds.includes(p.user_id))
+        : findByName(players, target.name);
+      if (matches.length === 0) return { success: false, messageKey: 'resultNotFound', params: [target.name, event.title], locale };
+      if (matches.length > 1) {
+        return { success: false, messageKey: 'resultAmbiguous', params: [target.name, matches.map(p => p.user_name).join(', ')], locale };
+      }
+      if (chosen.some(p => p.user_id === matches[0]!.user_id)) {
+        return { success: false, messageKey: 'resultDuplicate', params: [matches[0]!.user_name], locale };
+      }
+      chosen.push(matches[0]!);
+    }
+
+    this.db.setEventMedals(event.id, chosen.map((p, i): MedalRow => ({
+      event_id: event.id,
+      user_id: p.user_id,
+      user_name: p.user_name,
+      medal: i < COUPLE_SIZE ? 'gold' : 'silver',
+    })));
+    return this.getResult(chatId);
+  }
+
+  /** The last finished event's pool result, or why there is none to show. */
+  getResult(chatId: string): ServiceResult {
+    const locale = this.db.getLocale(chatId);
+    const event = this.db.getLastConcludedEvent(chatId);
+    if (!event) return { success: false, messageKey: 'resultNoEvent', locale };
+
+    const medals = this.db.getEventMedals(event.id);
+    if (medals.length === 0) return { success: false, messageKey: 'resultNone', params: [event.title], locale };
+
+    const couple = (medal: MedalRow['medal']) => medals.filter(m => m.medal === medal).map(m => m.user_name).join(' & ');
+    const date = event.event_at && event.timezone ? formatEventDate(event.event_at, event.timezone, locale) : '';
+    return { success: true, messageKey: 'resultPodium', params: [event.title, date, couple('gold'), couple('silver')], locale };
   }
 
   makeGroups(eventId: number, membersPerGroup: number = DEFAULT_GROUP_SIZE): Participant[][] {
