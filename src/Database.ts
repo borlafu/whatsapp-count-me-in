@@ -58,7 +58,12 @@ export interface ParticipationRow {
  */
 const ATTENDED_STATUSES = ['joined'] as const;
 
-const CURRENT_SCHEMA_VERSION = 8;
+const CURRENT_SCHEMA_VERSION = 9;
+
+/** Members per team when a chat has not set its own size. */
+export const DEFAULT_GROUP_SIZE = 4;
+/** Smallest team size accepted by !groups and !autogroup. */
+export const MIN_GROUP_SIZE = 2;
 
 export class DatabaseManager {
   private db: Database.Database;
@@ -212,6 +217,13 @@ export class DatabaseManager {
         ON CONFLICT(chat_id) DO UPDATE SET auto_group_offset_min = excluded.auto_group_offset_min
       `);
     }
+    if (version < 9) {
+      // Members per team for every draw of the chat; NULL means DEFAULT_GROUP_SIZE.
+      const settingsColumns = this.db.prepare(`PRAGMA table_info(chat_settings)`).all() as Array<{ name: string }>;
+      if (!settingsColumns.some(c => c.name === 'group_size')) {
+        this.db.exec(`ALTER TABLE chat_settings ADD COLUMN group_size INTEGER;`);
+      }
+    }
   }
 
   getMemberNames(): [string, string][] {
@@ -308,6 +320,19 @@ export class DatabaseManager {
       `INSERT INTO chat_settings (chat_id, locale, auto_group_offset_min) VALUES (?, COALESCE((SELECT locale FROM chat_settings WHERE chat_id = ?), 'en'), ?)
        ON CONFLICT(chat_id) DO UPDATE SET auto_group_offset_min = excluded.auto_group_offset_min`
     ).run(chatId, chatId, minutes);
+  }
+
+  /** Members per team for this chat's draws (automatic, re-posted and !groups without a size). */
+  getGroupSize(chatId: string): number {
+    const row = this.db.prepare(`SELECT group_size FROM chat_settings WHERE chat_id = ?`).get(chatId) as { group_size: number | null } | undefined;
+    return row?.group_size ?? DEFAULT_GROUP_SIZE;
+  }
+
+  setGroupSize(chatId: string, size: number): void {
+    this.db.prepare(
+      `INSERT INTO chat_settings (chat_id, locale, group_size) VALUES (?, COALESCE((SELECT locale FROM chat_settings WHERE chat_id = ?), 'en'), ?)
+       ON CONFLICT(chat_id) DO UPDATE SET group_size = excluded.group_size`
+    ).run(chatId, chatId, size);
   }
 
   addParticipant(eventId: number | bigint, userId: string, userName: string, status: Participant['status'], invitedBy?: string, invitedByName?: string, joinSource?: 'join' | 'waitlist') {

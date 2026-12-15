@@ -1,4 +1,4 @@
-import type { Participant } from './Database.js';
+import { MIN_GROUP_SIZE, type Participant } from './Database.js';
 import { t, type Locale } from './i18n.js';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 
@@ -133,6 +133,12 @@ export function parsePositiveInt(s: string | undefined): number | null {
   const value = Number(s.trim());
   if (!Number.isSafeInteger(value) || value <= 0) return null;
   return value;
+}
+
+/** Parses a team size for !groups / !autogroup. Returns null below MIN_GROUP_SIZE or when not a whole number. */
+export function parseGroupSize(s: string | undefined): number | null {
+  const value = parsePositiveInt(s);
+  return value !== null && value >= MIN_GROUP_SIZE ? value : null;
 }
 
 /** Parses an offset string like "1h", "30m", "2h30m" into minutes. Returns null if invalid. */

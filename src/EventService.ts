@@ -1,4 +1,4 @@
-import { DatabaseManager, holdsSpot, type Participant, type WhatsAppEvent } from './Database.js';
+import { DatabaseManager, DEFAULT_GROUP_SIZE, holdsSpot, type Participant, type WhatsAppEvent } from './Database.js';
 import type { Locale, MessageTemplates } from './i18n.js';
 import { formatEventDate, formatAbsenceGap, addDaysLocal } from './formatters.js';
 import { t } from './i18n.js';
@@ -539,7 +539,7 @@ export class EventService {
     };
   }
 
-  makeGroups(eventId: number, membersPerGroup: number = 4): Participant[][] {
+  makeGroups(eventId: number, membersPerGroup: number = DEFAULT_GROUP_SIZE): Participant[][] {
     const participants = this.db.getParticipants(eventId);
     const joined = participants.filter(p => holdsSpot(p.status));
 

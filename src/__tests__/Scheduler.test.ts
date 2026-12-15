@@ -66,6 +66,25 @@ describe('Scheduler', () => {
     });
   });
 
+  describe('close-and-group size', () => {
+    it("draws teams of the chat's group size", () => {
+      db.createEvent(chatId, 'Group Event', 10, true, adminId, '2026-04-15T18:00:00.000Z', 'UTC');
+      db.setAutoGroupOffsetMin(chatId, 60);
+      db.setGroupSize(chatId, 3);
+      const event = db.getActiveEvent(chatId)!;
+      for (let i = 1; i <= 6; i++) db.addParticipant(event.id, `u${i}@s.whatsapp.net`, `User ${i}`, 'joined');
+
+      const s = createScheduler(Date.parse('2026-04-15T17:30:00.000Z'));
+      s.start();
+      s.stop();
+
+      const text = sendMessage.mock.calls.map(c => c[1] as string).find(m => m.includes('Group 1'))!;
+      expect(text).toContain('(of 3)');
+      expect(text).toContain('Group 2');
+      expect(text).not.toContain('Group 3');
+    });
+  });
+
   describe('close-and-group trigger', () => {
     it('should trigger groups when within the offset window', () => {
       const eventAt = '2026-04-15T18:00:00.000Z';

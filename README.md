@@ -73,7 +73,7 @@ Bot (an hour before kick-off):
 **Scheduling**
 
 - **Date, time and timezone** with a live countdown in `!status`; the bot refuses dates in the past.
-- **Auto-close and groups**: close registrations and post balanced random teams a set time before every event of the chat (`!autogroup 1h`).
+- **Auto-close and groups**: close registrations and post balanced random teams a set time before every event of the chat (`!autogroup 1h`, or `!autogroup 1h 3` for teams of 3). One team size per chat, shared with `!groups`.
 - **Auto-conclude**: a timed event concludes itself when its time is reached.
 - **Recurring events**: `!repeat` recreates the last event a week later (or `2w`, `3d`, …), keeping its wall-clock time across daylight-saving changes. `!autorepeat 1w` does it on its own: when a timed event reaches its start time and concludes itself, the next one is created and announced in the group.
 - **Daily reminders** at 09:00 UTC for upcoming timed events (toggle with `!reminders`).
@@ -102,10 +102,10 @@ Everything works in English or Spanish. `Admin` means group admins only.
 | `!reschedule YYYY-MM-DD HH:MM Timezone` | **Admin.** Change the date/time of the active event. |
 | `!repeat [Nd\|Nw]` | **Admin.** Recreate the last event 1 week later, or after the period you give (`!repeat 2w`, `!repeat 3d`). |
 | `!autorepeat [Nd\|Nw\|off]` | **Admin to change; anyone can read the setting.** When a timed event ends by itself, create the next one that period later with the same title, slots and time, and announce it (`!autorepeat 1w`, `!autorepeat off`). Periods run from 1 day up to a year. A cancelled event stops the series, and so does a manual `!conclude` that lands before the bot concludes the event itself (at most a minute after the start time); use `!repeat` to restart it. Spanish: `!autorepetir`. |
-| `!autogroup [Xh\|off]` | **Admin to change; anyone can read the setting.** For every timed event of the chat, close sign-ups and post balanced random teams that long before it starts: `1h`, `30m`, `1h30m`, … (`!autogroup 1h`, `!autogroup off`). It also applies to an event that is already scheduled. Spanish: `!autogrupos`. |
+| `!autogroup [Xh\|off] [size]` | **Admin to change; anyone can read the setting.** For every timed event of the chat, close sign-ups and post balanced random teams that long before it starts: `1h`, `30m`, `1h30m`, … (`!autogroup 1h`, `!autogroup 1h 3`, `!autogroup off`). The optional size (2 or more, default 4) is the chat's team size, also used by `!groups`; it is kept when you turn auto-groups off. It also applies to an event that is already scheduled. Spanish: `!autogrupos`. |
 | `!resize <slots>` | **Admin.** Change the maximum slots. If the new limit is lower than the number of participants, the last-joined are moved to the front of the waitlist; if higher, people waitlisted by `!join` are promoted. |
 | `!rename "New Title"` | **Admin.** Rename the active event. |
-| `!groups [size]` | **Admin.** Close registrations and draw random groups now (default size 4). Also `!draw`. |
+| `!groups [size]` | **Admin.** Draw random groups now. Without a size it uses the chat's team size from `!autogroup` (4 unless set); a size here applies to this draw only. Also `!draw`. |
 | `!conclude` | **Admin.** Finish the active event. Timed events conclude by themselves, so this is mainly for events without a date; an event that has not reached its time cannot be concluded. |
 | `!cancel` | **Admin.** Call off the active event. A cancelled event never counts towards participation history. |
 | `!reminders on\|off` | **Admin.** Daily 09:00 UTC reminders for the active timed event. |

@@ -517,6 +517,38 @@ describe('DatabaseManager auto-group setting', () => {
   });
 });
 
+describe('DatabaseManager group size setting', () => {
+  let db: DatabaseManager;
+
+  beforeEach(() => {
+    db = new DatabaseManager(':memory:');
+  });
+
+  it('defaults to 4', () => {
+    expect(db.getGroupSize(chatId)).toBe(4);
+  });
+
+  it('stores the size per chat and leaves the other settings alone', () => {
+    db.setLocale(chatId, 'es');
+    db.setAutoGroupOffsetMin(chatId, 480);
+
+    db.setGroupSize(chatId, 3);
+
+    expect(db.getGroupSize(chatId)).toBe(3);
+    expect(db.getGroupSize('other@g.us')).toBe(4);
+    expect(db.getLocale(chatId)).toBe('es');
+    expect(db.getAutoGroupOffsetMin(chatId)).toBe(480);
+  });
+
+  it('keeps the size when auto-groups are turned off', () => {
+    db.setGroupSize(chatId, 3);
+
+    db.setAutoGroupOffsetMin(chatId, null);
+
+    expect(db.getGroupSize(chatId)).toBe(3);
+  });
+});
+
 describe('DatabaseManager schema v8 migration', () => {
   const testDbPath = path.join(process.cwd(), 'test-migration-v8.db');
 
@@ -586,6 +618,60 @@ describe('DatabaseManager schema v8 migration', () => {
 
     const db = new DatabaseManager(testDbPath);
     expect(db.getAutoGroupOffsetMin('a@g.us')).toBe(90);
+    db.close();
+    fs.unlinkSync(testDbPath);
+  });
+});
+
+describe('DatabaseManager schema v9 migration', () => {
+  const testDbPath = path.join(process.cwd(), 'test-migration-v9.db');
+
+  function buildV8Db(settingsExtra = '') {
+    if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
+    const legacyDb = new Database(testDbPath);
+    legacyDb.exec(`
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL, title TEXT NOT NULL,
+        slots INTEGER NOT NULL, waitlist_enabled INTEGER DEFAULT 1, created_by TEXT NOT NULL,
+        status TEXT DEFAULT 'active', created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        event_at TEXT, timezone TEXT, close_and_group_offset_min INTEGER,
+        groups_triggered INTEGER DEFAULT 0, last_reminder_date TEXT
+      );
+      CREATE TABLE participants (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL, user_id TEXT NOT NULL,
+        user_name TEXT NOT NULL, status TEXT NOT NULL,
+        joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        invited_by TEXT, invited_by_name TEXT, join_source TEXT, cheer_resolved_at TEXT, promoted_at TEXT
+      );
+      CREATE TABLE chat_settings (
+        chat_id TEXT PRIMARY KEY, locale TEXT NOT NULL DEFAULT 'en', reminders_enabled INTEGER DEFAULT 1,
+        auto_repeat_days INTEGER, auto_group_offset_min INTEGER${settingsExtra}
+      );
+      CREATE TABLE member_names (jid TEXT PRIMARY KEY, name TEXT NOT NULL);
+      INSERT INTO meta (key, value) VALUES ('schema_version', '8');
+      INSERT INTO chat_settings (chat_id, locale, auto_group_offset_min) VALUES ('a@g.us', 'es', 480);
+    `);
+    legacyDb.close();
+  }
+
+  it('adds the size column with every chat on the default', () => {
+    buildV8Db();
+
+    const db = new DatabaseManager(testDbPath);
+    expect(db.getGroupSize('a@g.us')).toBe(4);
+    expect(db.getAutoGroupOffsetMin('a@g.us')).toBe(480);
+    expect(db.getLocale('a@g.us')).toBe('es');
+    db.close();
+    fs.unlinkSync(testDbPath);
+  });
+
+  it('tolerates a column left behind by a rollback', () => {
+    buildV8Db(', group_size INTEGER');
+
+    const db = new DatabaseManager(testDbPath);
+    db.setGroupSize('a@g.us', 3);
+    expect(db.getGroupSize('a@g.us')).toBe(3);
     db.close();
     fs.unlinkSync(testDbPath);
   });
