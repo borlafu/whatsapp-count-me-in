@@ -1401,6 +1401,65 @@ describe('CommandHandler', () => {
     });
   });
 
+  describe('admin-only commands', () => {
+    const member = 'member@s.whatsapp.net';
+    const lastReply = () => mockSock.sendMessage.mock.calls.at(-1)?.[1]?.text as string;
+    const snapshot = () => {
+      const event = db.getActiveEvent(chatId);
+      return {
+        event: event && { id: event.id, title: event.title, slots: event.slots, status: event.status, event_at: event.event_at },
+        locale: db.getLocale(chatId),
+        reminders: db.getRemindersEnabled(chatId),
+        autoRepeat: db.getAutoRepeatDays(chatId),
+        autoGroup: db.getAutoGroupOffsetMin(chatId),
+        groupSize: db.getGroupSize(chatId),
+      };
+    };
+
+    beforeEach(() => {
+      mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: member, admin: null }, { id: adminId, admin: 'admin' }] });
+      service.createEvent(chatId, 'Party', 10, adminId);
+      service.joinEvent(chatId, 'a@s.whatsapp.net', 'A');
+      service.joinEvent(chatId, 'b@s.whatsapp.net', 'B');
+    });
+
+    it.each([
+      '!create "Other" 5',
+      '!cancel',
+      '!conclude',
+      '!resize 5',
+      '!rename "Renamed"',
+      '!reschedule 2099-01-01 20:00 UTC',
+      '!repeat',
+      '!groups',
+      '!lang es',
+      '!reminders off',
+      '!autorepeat 1w',
+      '!autogroup 1h 3',
+    ])('%s is refused for a non-admin and changes nothing', async text => {
+      const before = snapshot();
+
+      await handler.handleCommand(createMockMsg(text, false, member), mockSock);
+
+      expect(lastReply()).toContain('Only group admins');
+      expect(snapshot()).toEqual(before);
+    });
+
+    it('lets a non-admin join, invite a guest, see the status and withdraw', async () => {
+      await handler.handleCommand(createMockMsg('!join', false, member), mockSock);
+      await handler.handleCommand(createMockMsg('!invite Guest', false, member), mockSock);
+      await handler.handleCommand(createMockMsg('!status', false, member), mockSock);
+      expect(lastReply()).toContain('Guest');
+
+      await handler.handleCommand(createMockMsg('!leave', false, member), mockSock);
+
+      const ids = db.getParticipants(db.getActiveEvent(chatId)!.id)
+        .filter(p => p.status === 'joined').map(p => p.user_id);
+      expect(ids).not.toContain(member);
+      expect(mockSock.sendMessage.mock.calls.some(c => String(c[1]?.text).includes('Only group admins'))).toBe(false);
+    });
+  });
+
   describe('group size setting', () => {
     const adminSock = () => mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
     const lastReply = () => mockSock.sendMessage.mock.calls.at(-1)?.[1]?.text as string;
