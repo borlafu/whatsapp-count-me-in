@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import type { AttendanceRow } from './stats.js';
+import type { AttendanceRow, MedalRow } from './stats.js';
 import path from 'path';
 import type { Locale } from './i18n.js';
 
@@ -110,6 +110,17 @@ export class DatabaseManager {
       CREATE TABLE IF NOT EXISTS member_names (
         jid TEXT PRIMARY KEY,
         name TEXT NOT NULL
+      );
+
+      -- Pool results: the couple that won the top court gets gold, the couple
+      -- that lost it silver. A new table needs no migration step.
+      CREATE TABLE IF NOT EXISTS medals (
+        event_id INTEGER NOT NULL,
+        user_id TEXT NOT NULL,
+        user_name TEXT NOT NULL,
+        medal TEXT NOT NULL CHECK (medal IN ('gold', 'silver')),
+        PRIMARY KEY (event_id, user_id),
+        FOREIGN KEY (event_id) REFERENCES events(id)
       );
     `);
 
@@ -260,6 +271,11 @@ export class DatabaseManager {
   /** Newest event of any status. Ordered by id: created_at only has second resolution. */
   getLastEvent(chatId: string): WhatsAppEvent | undefined {
     return this.db.prepare(`SELECT * FROM events WHERE chat_id = ? ORDER BY id DESC LIMIT 1`).get(chatId) as WhatsAppEvent | undefined;
+  }
+
+  /** Newest finished event: the pool a result is recorded against. */
+  getLastConcludedEvent(chatId: string): WhatsAppEvent | undefined {
+    return this.db.prepare(`SELECT * FROM events WHERE chat_id = ? AND status = 'concluded' ORDER BY id DESC LIMIT 1`).get(chatId) as WhatsAppEvent | undefined;
   }
 
   getActiveTimedEvents():WhatsAppEvent[] {
@@ -503,7 +519,45 @@ export class DatabaseManager {
     return { events, attendance };
   }
 
+  /** Replaces an event's result as a whole, so a corrected !result leaves no stale medal behind. */
+  setEventMedals(eventId: number | bigint, rows: readonly MedalRow[]): void {
+    const insert = this.db.prepare(`INSERT INTO medals (event_id, user_id, user_name, medal) VALUES (?, ?, ?, ?)`);
+    this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM medals WHERE event_id = ?`).run(eventId);
+      for (const row of rows) insert.run(eventId, row.user_id, row.user_name, row.medal);
+    })();
+  }
+
+  /** An event's medals in the order they were recorded: gold couple first. */
+  getEventMedals(eventId: number | bigint): MedalRow[] {
+    return this.db.prepare(`SELECT event_id, user_id, user_name, medal FROM medals WHERE event_id = ? ORDER BY rowid`).all(eventId) as MedalRow[];
+  }
+
+  /**
+   * What the medal board needs for one group: how many pools have a result and
+   * every member's medal, oldest first so the last name seen is the current
+   * one. Ordered by id, not event_at, which is NULL for untimed events. Guests
+   * are left out, as on the attendance board.
+   */
+  getChatMedals(chatId: string): { pools: number; medals: MedalRow[] } {
+    const { pools } = this.db.prepare(`
+      SELECT COUNT(DISTINCT m.event_id) AS pools
+      FROM medals m JOIN events e ON e.id = m.event_id
+      WHERE e.chat_id = ? AND m.user_id NOT LIKE 'guest:%'
+    `).get(chatId) as { pools: number };
+
+    const medals = this.db.prepare(`
+      SELECT m.event_id AS event_id, m.user_id AS user_id, m.user_name AS user_name, m.medal AS medal
+      FROM medals m JOIN events e ON e.id = m.event_id
+      WHERE e.chat_id = ? AND m.user_id NOT LIKE 'guest:%'
+      ORDER BY e.id ASC, m.rowid ASC
+    `).all(chatId) as MedalRow[];
+
+    return { pools, medals };
+  }
+
   clearDatabase() {
+    this.db.prepare('DELETE FROM medals').run();
     this.db.prepare('DELETE FROM participants').run();
     this.db.prepare('DELETE FROM events').run();
     this.db.prepare('DELETE FROM chat_settings').run();

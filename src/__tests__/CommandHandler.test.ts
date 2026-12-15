@@ -152,6 +152,85 @@ describe('CommandHandler', () => {
     });
   });
 
+  describe('!result and !medals', () => {
+    const ana = 'ana@s.whatsapp.net';
+    const luis = 'luis@s.whatsapp.net';
+    const lastReply = () => repliedTexts().at(-1)!;
+
+    function finishedPool(at = '2026-03-01T18:00:00Z'): number {
+      const id = Number(db.createEvent(chatId, 'Padel', 8, true, adminId, at, 'UTC'));
+      const players: Array<[string, string]> = [[ana, 'Ana'], [luis, 'Luis'], ['marta@s.whatsapp.net', 'Marta'], ['pepe@s.whatsapp.net', 'Pepe']];
+      for (const [jid, name] of players) db.addParticipant(id, jid, name, 'joined');
+      db.concludeEvent(id);
+      return id;
+    }
+
+    beforeEach(() => {
+      mockSock.groupMetadata.mockResolvedValue({
+        participants: [{ id: adminId, admin: 'admin' }, { id: userId, admin: null }, { id: ana, admin: null }, { id: luis, admin: null }],
+      });
+    });
+
+    it('lets an admin record a result with mentions and typed names', async () => {
+      const id = finishedPool();
+
+      await handler.handleCommand(createMentionMsg('!result @ana @luis Marta Pepe', [ana, luis]), mockSock);
+
+      expect(lastReply()).toContain('🥇 Ana & Luis');
+      expect(lastReply()).toContain('🥈 Marta & Pepe');
+      expect(db.getEventMedals(id)).toHaveLength(4);
+    });
+
+    it('refuses a non-admin and records nothing', async () => {
+      const id = finishedPool();
+
+      await handler.handleCommand(createMockMsg('!result Ana Luis Marta Pepe', false, userId), mockSock);
+
+      expect(lastReply()).toContain('Only group admins');
+      expect(db.getEventMedals(id)).toEqual([]);
+    });
+
+    it('shows the last result to anyone', async () => {
+      finishedPool();
+      await handler.handleCommand(createMockMsg('!result Ana Luis Marta Pepe', false, adminId), mockSock);
+
+      await handler.handleCommand(createMockMsg('!resultado', false, userId), mockSock);
+
+      expect(lastReply()).toContain('🥇 Ana & Luis');
+    });
+
+    it('ranks the medal board by golds and adds medal counts to !stats', async () => {
+      finishedPool('2026-03-01T18:00:00Z');
+      await handler.handleCommand(createMockMsg('!result Ana Luis Marta Pepe', false, adminId), mockSock);
+      finishedPool('2026-03-08T18:00:00Z');
+      await handler.handleCommand(createMockMsg('!result Ana Marta Luis Pepe', false, adminId), mockSock);
+
+      await handler.handleCommand(createMockMsg('!medals', false, userId), mockSock);
+      const board = lastReply();
+      expect(board).toContain('2 pools');
+      expect(board).toContain('🥇 Ana — 2🥇');
+      expect(board).toContain('Pepe — 2🥈');
+
+      await handler.handleCommand(createMockMsg('!stats', false, userId), mockSock);
+      expect(lastReply()).toContain('Ana — 2/2 · 🔥 2 · 2🥇');
+    });
+
+    it('refuses a hand-typed @name that WhatsApp did not turn into a mention', async () => {
+      const id = finishedPool();
+
+      await handler.handleCommand(createMentionMsg('!result @Ana @luis Marta Pepe', [luis]), mockSock);
+
+      expect(lastReply()).toContain('mention');
+      expect(db.getEventMedals(id)).toEqual([]);
+    });
+
+    it('tells the group when no result was recorded yet', async () => {
+      await handler.handleCommand(createMockMsg('!medallero', false, userId), mockSock);
+
+      expect(lastReply()).toContain('No pool results');
+    });
+  });
+
   describe('!create', () => {
     it('should allow admin to create an event', async () => {
       mockSock.groupMetadata.mockResolvedValue({

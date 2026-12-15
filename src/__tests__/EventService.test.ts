@@ -1320,3 +1320,105 @@ describe('EventService cheers a promotion only when it is confirmed', () => {
     expect(service.joinEvent(chatId, ana, 'Ana').cheer).toBeUndefined();
   });
 });
+
+describe('EventService pool results', () => {
+  let db: DatabaseManager;
+  let service: EventService;
+  const chatId = 'padel@g.us';
+  const players = ['Ana López', 'Luis', 'Marta', 'Pepe', 'Ana Ruiz'];
+  const jidOf = (name: string) => `${name.split(' ')[0]!.toLowerCase()}${name.length}@s.whatsapp.net`;
+  const byName = (name: string) => ({ userIds: [], name });
+  const byMention = (name: string) => ({ userIds: [jidOf(name)], name });
+
+  function finishedPool(title = 'Padel'): number {
+    const id = Number(db.createEvent(chatId, title, 8, true, 'admin', '2026-03-01T18:00:00Z', 'UTC'));
+    for (const name of players) db.addParticipant(id, jidOf(name), name, 'joined');
+    db.concludeEvent(id);
+    return id;
+  }
+
+  beforeEach(() => {
+    db = new DatabaseManager(':memory:');
+    service = new EventService(db);
+  });
+
+  it('records the first couple as gold and the second as silver', () => {
+    const id = finishedPool();
+
+    const result = service.recordResult(chatId, [byMention('Ana López'), byName('Luis'), byName('Marta'), byMention('Pepe')]);
+
+    expect(result.success).toBe(true);
+    const text = renderMessage('en', result.messageKey, result.params);
+    expect(text).toContain('🥇 Ana López & Luis');
+    expect(text).toContain('🥈 Marta & Pepe');
+    expect(db.getEventMedals(id).map(m => [m.user_name, m.medal])).toEqual([
+      ['Ana López', 'gold'], ['Luis', 'gold'], ['Marta', 'silver'], ['Pepe', 'silver'],
+    ]);
+  });
+
+  it('records against the finished pool even after the next event was created', () => {
+    const id = finishedPool();
+    db.createEvent(chatId, 'Next week', 8, true, 'admin');
+
+    service.recordResult(chatId, ['Luis', 'Marta', 'Pepe', 'Ana Ruiz'].map(byName));
+
+    expect(db.getEventMedals(id)).toHaveLength(4);
+  });
+
+  it('refuses when no event has finished yet', () => {
+    db.createEvent(chatId, 'Padel', 8, true, 'admin');
+
+    expect(service.recordResult(chatId, ['Luis', 'Marta', 'Pepe', 'Ana Ruiz'].map(byName)).messageKey).toBe('resultNoEvent');
+  });
+
+  it('refuses anything but exactly four players', () => {
+    finishedPool();
+
+    expect(service.recordResult(chatId, ['Luis', 'Marta', 'Pepe'].map(byName)).messageKey).toBe('resultNeedsFour');
+  });
+
+  it('refuses a name that did not play, and records nothing', () => {
+    const id = finishedPool();
+
+    const result = service.recordResult(chatId, ['Luis', 'Marta', 'Pepe', 'Zoe'].map(byName));
+
+    expect(result.messageKey).toBe('resultNotFound');
+    expect(renderMessage('en', result.messageKey, result.params)).toContain('Zoe');
+    expect(db.getEventMedals(id)).toEqual([]);
+  });
+
+  it('refuses an ambiguous name rather than pick one', () => {
+    finishedPool();
+
+    const result = service.recordResult(chatId, ['Ana', 'Luis', 'Marta', 'Pepe'].map(byName));
+
+    expect(result.messageKey).toBe('resultAmbiguous');
+    expect(renderMessage('en', result.messageKey, result.params)).toContain('Ana Ruiz');
+  });
+
+  it('refuses a mentioned member who did not play, even when a player has a similar name', () => {
+    finishedPool();
+
+    const result = service.recordResult(chatId, [{ userIds: ['other@s.whatsapp.net'], name: 'Luis' }, byName('Marta'), byName('Pepe'), byName('Ana Ruiz')]);
+
+    expect(result.messageKey).toBe('resultNotFound');
+  });
+
+  it('refuses the same player twice', () => {
+    finishedPool();
+
+    const result = service.recordResult(chatId, [byMention('Luis'), byName('Luis'), byName('Marta'), byName('Pepe')]);
+
+    expect(result.messageKey).toBe('resultDuplicate');
+  });
+
+  it('shows the recorded result, or says there is none yet', () => {
+    finishedPool();
+    expect(service.getResult(chatId).messageKey).toBe('resultNone');
+
+    service.recordResult(chatId, ['Luis', 'Marta', 'Pepe', 'Ana Ruiz'].map(byName));
+
+    const shown = service.getResult(chatId);
+    expect(renderMessage('en', shown.messageKey, shown.params)).toContain('🥈 Pepe & Ana Ruiz');
+  });
+});

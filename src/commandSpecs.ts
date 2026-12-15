@@ -17,6 +17,8 @@ type UsageKeyName =
   | 'leaveUsage'
   | 'statusUsage'
   | 'statsUsage'
+  | 'resultUsage'
+  | 'medalsUsage'
   | 'cancelUsage'
   | 'concludeUsage'
   | 'resizeUsage'
@@ -63,6 +65,9 @@ const specs: Record<string, CommandSpec> = {
   leave: { maxArgs: 1, usageKey: 'leaveUsage', mentionDriven: true },
   status: { maxArgs: 0, usageKey: 'statusUsage' },
   stats: { maxArgs: 0, usageKey: 'statsUsage' },
+  // gold, gold, silver, silver
+  result: { maxArgs: 4, usageKey: 'resultUsage', mentionDriven: true },
+  medals: { maxArgs: 0, usageKey: 'medalsUsage' },
   cancel: { maxArgs: 0, usageKey: 'cancelUsage' },
   conclude: { maxArgs: 0, usageKey: 'concludeUsage' },
   resize: { maxArgs: 1, usageKey: 'resizeUsage' },

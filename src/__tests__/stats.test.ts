@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { buildLeaderboard, rankMarker, STATS_TOP } from '../stats.js';
+import { buildLeaderboard, buildMedalBoard, formatMedalCount, rankMarker, STATS_TOP } from '../stats.js';
 import { DatabaseManager } from '../Database.js';
 
 const att = (event_id: number, user_id: string, user_name = user_id) => ({ event_id, user_id, user_name });
@@ -130,5 +130,51 @@ describe('DatabaseManager.getAttendanceStats', () => {
     db.concludeEvent(id);
 
     expect(db.getAttendanceStats(chat).attendance).toHaveLength(1);
+  });
+});
+
+const medal = (event_id: number, user_id: string, kind: 'gold' | 'silver', user_name = user_id) => ({ event_id, user_id, user_name, medal: kind });
+
+describe('buildMedalBoard', () => {
+  it('is empty when no result was recorded', () => {
+    expect(buildMedalBoard([])).toEqual([]);
+  });
+
+  it('ranks by golds, then silvers', () => {
+    const rows = buildMedalBoard([
+      medal(1, 'ana', 'gold'), medal(2, 'ana', 'silver'),
+      medal(1, 'luis', 'gold'), medal(2, 'luis', 'gold'),
+      medal(1, 'bo', 'silver'), medal(2, 'bo', 'silver'), medal(3, 'bo', 'silver'),
+    ]);
+
+    expect(rows.map(r => [r.userId, r.gold, r.silver, r.rank])).toEqual([
+      ['luis', 2, 0, 1],
+      ['ana', 1, 1, 2],
+      ['bo', 0, 3, 3],
+    ]);
+  });
+
+  it('gives the same medal count the same rank and orders the tie by name', () => {
+    const rows = buildMedalBoard([medal(1, 'zed', 'gold', 'Zed'), medal(1, 'amy', 'gold', 'Amy')]);
+
+    expect(rows.map(r => [r.userName, r.rank])).toEqual([['Amy', 1], ['Zed', 1]]);
+  });
+
+  it('shows the name the person used most recently', () => {
+    const rows = buildMedalBoard([medal(1, 'ana', 'gold', 'Ana'), medal(2, 'ana', 'gold', 'Ana G.')]);
+
+    expect(rows[0]!.userName).toBe('Ana G.');
+  });
+});
+
+describe('formatMedalCount', () => {
+  it('lists golds then silvers and leaves out a kind with none', () => {
+    expect(formatMedalCount(2, 1)).toBe('2🥇 1🥈');
+    expect(formatMedalCount(0, 3)).toBe('3🥈');
+    expect(formatMedalCount(1, 0)).toBe('1🥇');
+  });
+
+  it('is empty for someone without medals', () => {
+    expect(formatMedalCount(0, 0)).toBe('');
   });
 });

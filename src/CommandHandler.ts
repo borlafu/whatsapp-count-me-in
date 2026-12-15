@@ -6,7 +6,8 @@ import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
 import { formatPeriod, localToUtc, formatEventDate, formatCountdown, formatOffset, parseOffsetToMinutes, parsePeriodToDays, parsePositiveInt, parseGroupSize, formatGroups } from './formatters.js';
-import { buildLeaderboard, rankMarker, STATS_TOP, type LeaderboardRow } from './stats.js';
+import { buildLeaderboard, buildMedalBoard, formatMedalCount, rankMarker, STATS_TOP, type LeaderboardRow, type MedalBoardRow } from './stats.js';
+import { pairArgsWithMentions } from './results.js';
 import { collectMemberJids, findParticipant, rememberMemberName, resolveMemberName } from './memberNames.js';
 
 /** One @mention, paired with the display name the sender's client wrote for it. */
@@ -89,6 +90,12 @@ export class CommandHandler {
           break;
         case 'stats':
           await this.handleStats(msg, chatId, senderId, sock, locale);
+          break;
+        case 'result':
+          await this.handleResult(msg, chatId, senderId, args, mentions, sock, locale);
+          break;
+        case 'medals':
+          await this.handleMedals(msg, chatId, senderId, sock, locale);
           break;
         case 'cancel':
           await this.handleCancel(msg, chatId, senderId, sock, locale);
@@ -555,16 +562,61 @@ export class CommandHandler {
     }
 
     const nameOf = (row: LeaderboardRow) => this.contactNames.get(row.userId) ?? row.userName;
+    const medalsByUser = new Map(buildMedalBoard(this.db.getChatMedals(chatId).medals).map(m => [m.userId, m]));
+    const withMedals = (line: string, userId: string) => {
+      const medals = medalsByUser.get(userId);
+      const count = medals ? formatMedalCount(medals.gold, medals.silver) : '';
+      return count ? `${line} · ${count}` : line;
+    };
     const lines = [t(locale, 'statsHeader', board.totalEvents), ''];
     for (const row of board.rows.slice(0, STATS_TOP)) {
-      lines.push(t(locale, 'statsRow', rankMarker(row.rank), nameOf(row), row.attended, board.totalEvents, row.currentStreak));
+      lines.push(withMedals(t(locale, 'statsRow', rankMarker(row.rank), nameOf(row), row.attended, board.totalEvents, row.currentStreak), row.userId));
     }
 
     // The asker's own place, when they attended but did not make the list.
     const own = board.rows.findIndex(row => row.userId === senderId);
     if (own >= STATS_TOP) {
       const row = board.rows[own]!;
-      lines.push('', t(locale, 'statsYou', row.rank, row.attended, board.totalEvents, row.currentStreak));
+      lines.push('', withMedals(t(locale, 'statsYou', row.rank, row.attended, board.totalEvents, row.currentStreak), row.userId));
+    }
+
+    await this.safeReply(msg, chatId, sock, lines.join('\n'));
+  }
+
+  /**
+   * Without names, shows the last pool's result to anyone. With names, records
+   * it: admins only, like every command that changes the group's records.
+   */
+  private async handleResult(msg: WAMessage, chatId: string, userId: string, args: string[], mentions: Mention[], sock: WASocket, locale: Locale) {
+    if (args.length === 0) {
+      return await this.replyResult(msg, chatId, sock, this.eventService.getResult(chatId), locale);
+    }
+    if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
+
+    const resolved = mentions.length > 0 ? await this.resolveMentions(chatId, mentions, sock) : [];
+    const targets = pairArgsWithMentions(args, resolved);
+    if (!targets) return await this.safeReply(msg, chatId, sock, t(locale, 'resultMentionMismatch'));
+    await this.replyResult(msg, chatId, sock, this.eventService.recordResult(chatId, targets), locale);
+  }
+
+  async handleMedals(msg: WAMessage, chatId: string, senderId: string, sock: WASocket, locale: Locale) {
+    const { pools, medals } = this.db.getChatMedals(chatId);
+    const board = buildMedalBoard(medals);
+    if (board.length === 0) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'medalsEmpty'));
+    }
+
+    const nameOf = (row: MedalBoardRow) => this.contactNames.get(row.userId) ?? row.userName;
+    const lines = [t(locale, 'medalsHeader', pools), ''];
+    for (const row of board.slice(0, STATS_TOP)) {
+      lines.push(t(locale, 'medalsRow', rankMarker(row.rank), nameOf(row), formatMedalCount(row.gold, row.silver)));
+    }
+
+    // The asker's own place, when they have a medal but did not make the list.
+    const own = board.findIndex(row => row.userId === senderId);
+    if (own >= STATS_TOP) {
+      const row = board[own]!;
+      lines.push('', t(locale, 'medalsYou', row.rank, formatMedalCount(row.gold, row.silver)));
     }
 
     await this.safeReply(msg, chatId, sock, lines.join('\n'));

@@ -68,6 +68,22 @@ export interface MessageTemplates {
   statsHeader: (total: number) => string;
   statsRow: (marker: string, name: string, attended: number, total: number, streak: number) => string;
   statsYou: (rank: number, attended: number, total: number, streak: number) => string;
+
+  // Pool results
+  resultUsage: () => string;
+  resultNoEvent: () => string;
+  resultNone: (title: string) => string;
+  resultPodium: (title: string, date: string, gold: string, silver: string) => string;
+  resultNeedsFour: () => string;
+  resultNotFound: (name: string, title: string) => string;
+  resultAmbiguous: (name: string, options: string) => string;
+  resultDuplicate: (name: string) => string;
+  resultMentionMismatch: () => string;
+  medalsUsage: () => string;
+  medalsEmpty: () => string;
+  medalsHeader: (pools: number) => string;
+  medalsRow: (marker: string, name: string, medals: string) => string;
+  medalsYou: (rank: number, medals: string) => string;
   noActiveEventStatus: () => string;
   statusHeader: (title: string) => string;
   statusSlots: (joined: number, total: number) => string;
@@ -191,6 +207,20 @@ const messages: Record<Locale, MessageTemplates> = {
     statsHeader: (total) => `📊 *Attendance* — ${total} finished ${total === 1 ? 'event' : 'events'}`,
     statsRow: (marker, name, attended, total, streak) => `${marker} ${name} — ${attended}/${total}${streak >= 2 ? ` · 🔥 ${streak}` : ''}`,
     statsYou: (rank, attended, total, streak) => `👤 You: #${rank} — ${attended}/${total}${streak >= 2 ? ` · 🔥 ${streak}` : ''}`,
+    resultUsage: () => 'Usage: !result @gold1 @gold2 @silver1 @silver2 — the couple that won the top court first, then the couple that lost it. Typed names work too (quote a name with spaces). Without names it shows the last result.',
+    resultNoEvent: () => 'No finished event yet. A result is recorded once the event is over.',
+    resultNone: (title) => `No result recorded for "${title}" yet. Admins: !result @gold1 @gold2 @silver1 @silver2`,
+    resultPodium: (title, date, gold, silver) => `🏆 *${title}*${date ? ` — ${date}` : ''}\n🥇 ${gold}\n🥈 ${silver}`,
+    resultNeedsFour: () => 'A result needs exactly four players: the winning couple, then the runners-up. Usage: !result @gold1 @gold2 @silver1 @silver2',
+    resultNotFound: (name, title) => `"${name}" did not play in "${title}". Use a name from that event or @mention them. Nothing was recorded.`,
+    resultAmbiguous: (name, options) => `"${name}" matches more than one player: ${options}. Use a fuller name or @mention them. Nothing was recorded.`,
+    resultDuplicate: (name) => `${name} is named twice. A result needs four different players. Nothing was recorded.`,
+    resultMentionMismatch: () => 'An @name in that message is not a real mention, so the order of the players could be wrong. Pick each person from the @ list, or type their name without @. Nothing was recorded.',
+    medalsUsage: () => 'Usage: !medals — no arguments.',
+    medalsEmpty: () => 'No pool results recorded yet. Admins record one with !result after the pool.',
+    medalsHeader: (pools) => `🏆 *Medals* — ${pools} ${pools === 1 ? 'pool' : 'pools'}`,
+    medalsRow: (marker, name, medals) => `${marker} ${name} — ${medals}`,
+    medalsYou: (rank, medals) => `👤 You: #${rank} — ${medals}`,
     noActiveEventStatus: () => 'No active event.',
     statusHeader: (title) => `📊 *${title}*`,
     statusSlots: (joined, total) => `Slots: ${joined}/${total}`,
@@ -251,6 +281,8 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!leave [number | name | @member]*  — Withdraw yourself, your guest, or (as admin) anyone\n` +
       `*!status*  — View event status & participants\n` +
       `*!stats*  — Attendance leaderboard for this group\n` +
+      `*!result [@gold1 @gold2 @silver1 @silver2]*  — Show or record the last pool's winners (admin to record)\n` +
+      `*!medals*  — Medal leaderboard from recorded results\n` +
       `*!invite "Name"*  — Invite a guest by name\n` +
       `*!resize <slots>*  — Update max slots (admin only)\n` +
       `*!rename "New Title"*  — Rename the active event (admin only)\n` +
@@ -316,6 +348,20 @@ const messages: Record<Locale, MessageTemplates> = {
     statsHeader: (total) => `📊 *Asistencia* — ${total} ${total === 1 ? 'evento finalizado' : 'eventos finalizados'}`,
     statsRow: (marker, name, attended, total, streak) => `${marker} ${name} — ${attended}/${total}${streak >= 2 ? ` · 🔥 ${streak}` : ''}`,
     statsYou: (rank, attended, total, streak) => `👤 Tú: #${rank} — ${attended}/${total}${streak >= 2 ? ` · 🔥 ${streak}` : ''}`,
+    resultUsage: () => 'Uso: !resultado @oro1 @oro2 @plata1 @plata2 — primero la pareja que ganó la pista de arriba, luego la que perdió. También vale escribir los nombres (entre comillas si llevan espacios). Sin nombres muestra el último resultado.',
+    resultNoEvent: () => 'Aún no hay ningún evento finalizado. El resultado se anota cuando el evento ha terminado.',
+    resultNone: (title) => `Aún no hay resultado para "${title}". Administradores: !resultado @oro1 @oro2 @plata1 @plata2`,
+    resultPodium: (title, date, gold, silver) => `🏆 *${title}*${date ? ` — ${date}` : ''}\n🥇 ${gold}\n🥈 ${silver}`,
+    resultNeedsFour: () => 'Un resultado necesita exactamente cuatro jugadores: la pareja ganadora y luego la subcampeona. Uso: !resultado @oro1 @oro2 @plata1 @plata2',
+    resultNotFound: (name, title) => `"${name}" no jugó en "${title}". Usa un nombre de ese evento o menciónalo con @. No se ha anotado nada.`,
+    resultAmbiguous: (name, options) => `"${name}" coincide con más de un jugador: ${options}. Usa un nombre más completo o menciónalo con @. No se ha anotado nada.`,
+    resultDuplicate: (name) => `${name} aparece dos veces. Un resultado necesita cuatro jugadores distintos. No se ha anotado nada.`,
+    resultMentionMismatch: () => 'Algún @nombre del mensaje no es una mención real, así que el orden de los jugadores podría salir mal. Elige a cada persona de la lista de @ o escribe su nombre sin @. No se ha anotado nada.',
+    medalsUsage: () => 'Uso: !medallero — sin argumentos.',
+    medalsEmpty: () => 'Aún no hay resultados anotados. Los administradores anotan uno con !resultado después de jugar.',
+    medalsHeader: (pools) => `🏆 *Medallero* — ${pools} ${pools === 1 ? 'torneo' : 'torneos'}`,
+    medalsRow: (marker, name, medals) => `${marker} ${name} — ${medals}`,
+    medalsYou: (rank, medals) => `👤 Tú: #${rank} — ${medals}`,
     noActiveEventStatus: () => 'No hay ningún evento activo.',
     statusHeader: (title) => `📊 *${title}*`,
     statusSlots: (joined, total) => `Plazas: ${joined}/${total}`,
@@ -376,6 +422,8 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!salir [número | nombre | @miembro]*  — Retirarte tú, a tus invitados o (como admin) a cualquiera\n` +
       `*!estado*  — Ver estado y participantes\n` +
       `*!estadisticas*  — Clasificación de asistencia del grupo\n` +
+      `*!resultado [@oro1 @oro2 @plata1 @plata2]*  — Ver o anotar los ganadores del último torneo (administradores para anotar)\n` +
+      `*!medallero*  — Clasificación de medallas de los resultados anotados\n` +
       `*!invitar "Nombre"*  — Invitar a un externo por nombre\n` +
       `*!plazas <plazas>*  — Actualizar plazas máximas (solo admins)\n` +
       `*!renombrar "Nuevo Título"*  — Renombrar el evento activo (solo admins)\n` +
