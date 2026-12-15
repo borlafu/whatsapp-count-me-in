@@ -106,8 +106,9 @@ export class Scheduler {
       msUntilEvent <= groupOffsetMin * 60_000
     ) {
       this.db.setGroupsTriggered(event.id);
-      const groups = this.eventService.makeGroups(event.id);
-      const groupsText = formatGroups(groups, 4, locale, t);
+      const groupSize = this.db.getGroupSize(event.chat_id);
+      const groups = this.eventService.makeGroups(event.id, groupSize);
+      const groupsText = formatGroups(groups, groupSize, locale, t);
       const msg = t(locale, 'closedForGroups', event.title) + (groupsText ? `\n\n${groupsText}` : '');
       this.sendMessage(event.chat_id, msg).catch(console.error);
       return;

@@ -5,7 +5,7 @@ import { renderMessage, t, type Locale, type MessageTemplates } from './i18n.js'
 import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
-import { formatPeriod, localToUtc, formatEventDate, formatCountdown, formatOffset, parseOffsetToMinutes, parsePeriodToDays, parsePositiveInt, formatGroups } from './formatters.js';
+import { formatPeriod, localToUtc, formatEventDate, formatCountdown, formatOffset, parseOffsetToMinutes, parsePeriodToDays, parsePositiveInt, parseGroupSize, formatGroups } from './formatters.js';
 import { buildLeaderboard, rankMarker, STATS_TOP, type LeaderboardRow } from './stats.js';
 import { collectMemberJids, findParticipant, rememberMemberName, resolveMemberName } from './memberNames.js';
 
@@ -255,19 +255,23 @@ export class CommandHandler {
     const value = args[0]?.toLowerCase();
     if (value === undefined) {
       const minutes = this.db.getAutoGroupOffsetMin(chatId);
-      return await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupStatus', minutes === null ? null : formatOffset(minutes)));
+      const offset = minutes === null ? null : formatOffset(minutes);
+      return await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupStatus', offset, this.db.getGroupSize(chatId)));
     }
     if (!(await this.ensureAdmin(msg, chatId, userId, sock, locale))) return;
     if (value === 'off') {
+      if (args[1] !== undefined) return await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupUsage'));
       this.db.setAutoGroupOffsetMin(chatId, null);
       return await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupOff'));
     }
     const minutes = parseOffsetToMinutes(value);
-    if (minutes === null || minutes <= 0) {
+    const size = args[1] === undefined ? this.db.getGroupSize(chatId) : parseGroupSize(args[1]);
+    if (minutes === null || minutes <= 0 || size === null) {
       return await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupUsage'));
     }
     this.db.setAutoGroupOffsetMin(chatId, minutes);
-    await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupOn', formatOffset(minutes)));
+    if (args[1] !== undefined) this.db.setGroupSize(chatId, size);
+    await this.safeReply(msg, chatId, sock, t(locale, 'autoGroupOn', formatOffset(minutes), size));
   }
 
   private async handleReminders(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -304,8 +308,9 @@ export class CommandHandler {
     if (result.groupsUpdated) {
       const event = this.db.getActiveEvent(chatId);
       if (event) {
-        const groups = this.eventService.makeGroups(event.id, 4);
-        const text = formatGroups(groups, 4, locale, t);
+        const groupSize = this.db.getGroupSize(chatId);
+        const groups = this.eventService.makeGroups(event.id, groupSize);
+        const text = formatGroups(groups, groupSize, locale, t);
         if (text) await this.safeReply(msg, chatId, sock, text);
       }
     }
@@ -487,10 +492,10 @@ export class CommandHandler {
       return await this.safeReply(msg, chatId, sock, t(locale, 'noActiveEvent'));
     }
 
-    let membersPerGroup = 4;
+    let membersPerGroup = this.db.getGroupSize(chatId);
     if (args[0]) {
-      const parsed = parsePositiveInt(args[0]);
-      if (parsed === null || parsed < 2) {
+      const parsed = parseGroupSize(args[0]);
+      if (parsed === null) {
         return await this.safeReply(msg, chatId, sock, t(locale, 'groupsInvalidSize'));
       }
       membersPerGroup = parsed;

@@ -57,7 +57,7 @@ const specs: Record<string, CommandSpec> = {
   // period or off
   autorepeat: { maxArgs: 1, usageKey: 'autoRepeatUsage' },
   // offset or off
-  autogroup: { maxArgs: 1, usageKey: 'autoGroupUsage' },
+  autogroup: { maxArgs: 2, usageKey: 'autoGroupUsage' },
   join: { maxArgs: 0, usageKey: 'joinUsage' },
   waitlist: { maxArgs: 0, usageKey: 'waitlistUsage' },
   leave: { maxArgs: 1, usageKey: 'leaveUsage', mentionDriven: true },

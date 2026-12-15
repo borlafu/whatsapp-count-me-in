@@ -114,9 +114,9 @@ export interface MessageTemplates {
 
   // Auto-group
   autoGroupUsage: () => string;
-  autoGroupOn: (offset: string) => string;
+  autoGroupOn: (offset: string, size: number) => string;
   autoGroupOff: () => string;
-  autoGroupStatus: (offset: string | null) => string;
+  autoGroupStatus: (offset: string | null, size: number) => string;
 
   // Reminders
   remindersUsage: () => string;
@@ -224,12 +224,12 @@ const messages: Record<Locale, MessageTemplates> = {
       ? '🔁 Auto-repeat is off. Admins can turn it on with !autorepeat 1w.'
       : `🔁 Auto-repeat is on: every ${period}. Admins can change it with !autorepeat [Nd|Nw|off].`,
     eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Auto-repeat (every ${period}): next "${title}" is ready!\nSlots: ${slots}\n📅 ${dateStr}\nUse !join to sign up.`,
-    autoGroupUsage: () => 'Usage: !autogroup [Xh|XhYm|off] — e.g. !autogroup 1h, !autogroup 90m, !autogroup off',
-    autoGroupOn: (offset) => `👥 Auto-groups on: ${offset} before an event starts, sign-ups close and teams are drawn.`,
+    autoGroupUsage: () => 'Usage: !autogroup [Xh|XhYm] [size] or !autogroup off — e.g. !autogroup 1h, !autogroup 90m 4, !autogroup off. Size is 2 or more.',
+    autoGroupOn: (offset, size) => `👥 Auto-groups on: ${offset} before an event starts, sign-ups close and teams of ${size} are drawn.`,
     autoGroupOff: () => '👥 Auto-groups are off.',
-    autoGroupStatus: (offset) => offset === null
-      ? '👥 Auto-groups are off. Admins can turn them on with !autogroup 1h.'
-      : `👥 Auto-groups are on: ${offset} before an event starts. Admins can change it with !autogroup [Xh|XhYm|off].`,
+    autoGroupStatus: (offset, size) => offset === null
+      ? `👥 Auto-groups are off (teams of ${size}). Admins can turn them on with !autogroup 1h.`
+      : `👥 Auto-groups are on: ${offset} before an event starts, teams of ${size}. Admins can change it with !autogroup [Xh|XhYm] [size] or !autogroup off.`,
     remindersUsage: () => 'Usage: !reminders on|off',
     remindersOn: () => '🔔 Daily reminders enabled.',
     remindersOff: () => '🔕 Daily reminders disabled.',
@@ -257,12 +257,12 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!reschedule YYYY-MM-DD HH:MM TZ*  — Update event date/time (admin only)\n` +
       `*!repeat [Nd|Nw]*  — Recreate the last event 1 week later, or after the given period (admin only)\n` +
       `*!autorepeat [Nd|Nw|off]*  — Recreate the event automatically when its time comes (admin to change)\n` +
-      `*!autogroup [Xh|off]*  — Close sign-ups and draw teams that long before each event (admin to change)\n` +
+      `*!autogroup [Xh|off] [size]*  — Close sign-ups and draw teams of that size that long before each event (admin to change)\n` +
       `*!reminders on|off*  — Toggle daily reminders (admin only)\n` +
       `*!conclude*  — Mark the active event as finished (admin only)\n` +
       `*!cancel*  — Cancel the active event (admin only)\n` +
       `*!lang en|es*  — Change bot language (admin only)\n` +
-      `*!groups [size]*  — Randomly assign participants into groups (admin only)\n` +
+      `*!groups [size]*  — Randomly assign participants into groups; default is the chat's size from !autogroup (admin only)\n` +
       `*!help*  — Show this message\n\n` +
       `You can also write *! join* with a space, *@mention me* instead of the *!*, or reply to any of my messages with just the command.`,
   },
@@ -349,12 +349,12 @@ const messages: Record<Locale, MessageTemplates> = {
       ? '🔁 La repetición automática está desactivada. Los admins pueden activarla con !autorepetir 1w.'
       : `🔁 Repetición automática activada: cada ${period}. Los admins pueden cambiarla con !autorepetir [Nd|Nw|off].`,
     eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Repetición automática (cada ${period}): ¡ya está listo el próximo "${title}"!\nPlazas: ${slots}\n📅 ${dateStr}\nUsa !unirse para apuntarte.`,
-    autoGroupUsage: () => 'Uso: !autogrupos [Xh|XhYm|off] — p. ej. !autogrupos 1h, !autogrupos 90m, !autogrupos off',
-    autoGroupOn: (offset) => `👥 Grupos automáticos activados: ${offset} antes de que empiece un evento se cierran las inscripciones y se sortean los equipos.`,
+    autoGroupUsage: () => 'Uso: !autogrupos [Xh|XhYm] [tamaño] o !autogrupos off — p. ej. !autogrupos 1h, !autogrupos 90m 4, !autogrupos off. El tamaño es 2 o más.',
+    autoGroupOn: (offset, size) => `👥 Grupos automáticos activados: ${offset} antes de que empiece un evento se cierran las inscripciones y se sortean equipos de ${size}.`,
     autoGroupOff: () => '👥 Grupos automáticos desactivados.',
-    autoGroupStatus: (offset) => offset === null
-      ? '👥 Los grupos automáticos están desactivados. Los admins pueden activarlos con !autogrupos 1h.'
-      : `👥 Grupos automáticos activados: ${offset} antes de que empiece un evento. Los admins pueden cambiarlo con !autogrupos [Xh|XhYm|off].`,
+    autoGroupStatus: (offset, size) => offset === null
+      ? `👥 Los grupos automáticos están desactivados (equipos de ${size}). Los admins pueden activarlos con !autogrupos 1h.`
+      : `👥 Grupos automáticos activados: ${offset} antes de que empiece un evento, equipos de ${size}. Los admins pueden cambiarlo con !autogrupos [Xh|XhYm] [tamaño] o !autogrupos off.`,
     remindersUsage: () => 'Uso: !recordatorios on|off',
     remindersOn: () => '🔔 Recordatorios diarios activados.',
     remindersOff: () => '🔕 Recordatorios diarios desactivados.',
@@ -382,12 +382,12 @@ const messages: Record<Locale, MessageTemplates> = {
       `*!reprogramar YYYY-MM-DD HH:MM TZ*  — Actualizar fecha/hora (solo admins)\n` +
       `*!repetir [Nd|Nw]*  — Recrear el último evento 1 semana después, o tras el periodo indicado (solo admins)\n` +
       `*!autorepetir [Nd|Nw|off]*  — Recrear el evento automáticamente al llegar su hora (cambiarlo: solo admins)\n` +
-      `*!autogrupos [Xh|off]*  — Cerrar inscripciones y sortear equipos con esa antelación en cada evento (admin para cambiar)\n` +
+      `*!autogrupos [Xh|off] [tamaño]*  — Cerrar inscripciones y sortear equipos de ese tamaño con esa antelación en cada evento (admin para cambiar)\n` +
       `*!recordatorios on|off*  — Activar/desactivar recordatorios diarios (solo admins)\n` +
       `*!concluir*  — Marcar el evento activo como finalizado (solo admins)\n` +
       `*!cancelar*  — Cancelar el evento activo (solo admins)\n` +
       `*!idioma en|es*  — Cambiar idioma del bot (solo admins)\n` +
-      `*!grupos [tamaño]*  — Asignar participantes en grupos aleatorios (solo admins)\n` +
+      `*!grupos [tamaño]*  — Asignar participantes en grupos aleatorios; por defecto el tamaño del chat de !autogrupos (solo admins)\n` +
       `*!ayuda*  — Mostrar este mensaje\n\n` +
       `También puedes escribir *! unirse* con espacio, *@mencionarme* en lugar del *!*, o responder a cualquiera de mis mensajes solo con el comando.`,
   },

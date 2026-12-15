@@ -1401,6 +1401,101 @@ describe('CommandHandler', () => {
     });
   });
 
+  describe('group size setting', () => {
+    const adminSock = () => mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
+    const lastReply = () => mockSock.sendMessage.mock.calls.at(-1)?.[1]?.text as string;
+    const joinSix = () => {
+      service.createEvent(chatId, 'Party', 10, adminId);
+      for (let i = 1; i <= 6; i++) service.joinEvent(chatId, `u${i}@s.whatsapp.net`, `User ${i}`);
+    };
+
+    it("!groups uses the chat's size", async () => {
+      adminSock();
+      db.setGroupSize(chatId, 3);
+      joinSix();
+
+      await handler.handleCommand(createMockMsg('!groups', true, adminId), mockSock);
+
+      expect(lastReply()).toMatch(/Random Groups \(of 3\)/);
+    });
+
+    it('!groups with a size overrides it for one draw without storing it', async () => {
+      adminSock();
+      db.setGroupSize(chatId, 3);
+      joinSix();
+
+      await handler.handleCommand(createMockMsg('!groups 2', true, adminId), mockSock);
+
+      expect(lastReply()).toMatch(/Random Groups \(of 2\)/);
+      expect(db.getGroupSize(chatId)).toBe(3);
+    });
+
+    it('!autogroup stores an optional size', async () => {
+      adminSock();
+
+      await handler.handleCommand(createMockMsg('!autogroup 8h 3', true, adminId), mockSock);
+
+      expect(db.getAutoGroupOffsetMin(chatId)).toBe(480);
+      expect(db.getGroupSize(chatId)).toBe(3);
+      expect(lastReply()).toContain('teams of 3');
+    });
+
+    it('!autogroup without a size keeps the stored one', async () => {
+      adminSock();
+      db.setGroupSize(chatId, 3);
+
+      await handler.handleCommand(createMockMsg('!autogroup 1h', true, adminId), mockSock);
+
+      expect(db.getGroupSize(chatId)).toBe(3);
+      expect(lastReply()).toContain('teams of 3');
+    });
+
+    it.each(['!autogroup 8h 1', '!autogroup 8h abc', '!autogroup off 3'])('%s shows the usage and changes nothing', async text => {
+      adminSock();
+      db.setAutoGroupOffsetMin(chatId, 60);
+
+      await handler.handleCommand(createMockMsg(text, true, adminId), mockSock);
+
+      expect(lastReply()).toContain('Usage: !autogroup');
+      expect(db.getAutoGroupOffsetMin(chatId)).toBe(60);
+      expect(db.getGroupSize(chatId)).toBe(4);
+    });
+
+    it('!autogroup off keeps the size', async () => {
+      adminSock();
+      db.setAutoGroupOffsetMin(chatId, 60);
+      db.setGroupSize(chatId, 3);
+
+      await handler.handleCommand(createMockMsg('!autogroup off', true, adminId), mockSock);
+
+      expect(db.getAutoGroupOffsetMin(chatId)).toBeNull();
+      expect(db.getGroupSize(chatId)).toBe(3);
+    });
+
+    it('the status shows the size', async () => {
+      db.setAutoGroupOffsetMin(chatId, 480);
+      db.setGroupSize(chatId, 3);
+
+      await handler.handleCommand(createMockMsg('!autogroup', true, 'member@s.whatsapp.net'), mockSock);
+
+      expect(lastReply()).toContain('8h');
+      expect(lastReply()).toContain('teams of 3');
+    });
+
+    it("re-posts the teams in the chat's size after a promotion once they are drawn", async () => {
+      service.createEvent(chatId, 'Party', 6, adminId);
+      for (let i = 1; i <= 6; i++) service.joinEvent(chatId, `u${i}@s.whatsapp.net`, `User ${i}`);
+      service.joinEvent(chatId, 'w@s.whatsapp.net', 'Waiting');
+      db.setGroupSize(chatId, 3);
+      db.setGroupsTriggered(db.getActiveEvent(chatId)!.id);
+      service.leaveEvent(chatId, 'u1@s.whatsapp.net');
+
+      await handler.handleCommand(createMockMsg('!join', false, 'w@s.whatsapp.net'), mockSock);
+
+      expect(lastReply()).toMatch(/Random Groups \(of 3\)/);
+    });
+  });
+
   describe('!autogroup', () => {
     const adminSock = () => mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
     const lastReply = () => mockSock.sendMessage.mock.calls.at(-1)?.[1]?.text as string;

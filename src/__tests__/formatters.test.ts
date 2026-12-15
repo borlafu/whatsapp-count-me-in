@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { formatOffset, formatPeriod, formatCountdown, parseOffsetToMinutes, parsePositiveInt, formatEventDate, localToUtc, formatAbsenceGap, formatPhoneNumber, parsePeriodToDays, addDaysLocal } from '../formatters.js';
+import { formatOffset, formatPeriod, formatCountdown, parseOffsetToMinutes, parsePositiveInt, parseGroupSize, formatEventDate, localToUtc, formatAbsenceGap, formatPhoneNumber, parsePeriodToDays, addDaysLocal } from '../formatters.js';
 import { t } from '../i18n.js';
+
+describe('parseGroupSize', () => {
+  it.each([['2', 2], ['4', 4], ['12', 12]])('accepts %s', (input, expected) => {
+    expect(parseGroupSize(input)).toBe(expected);
+  });
+
+  it.each(['1', '0', '-3', 'abc', '2.5', '', undefined])('rejects %s', input => {
+    expect(parseGroupSize(input)).toBeNull();
+  });
+});
 
 describe('parsePositiveInt', () => {
   it('parses a plain positive integer', () => {
