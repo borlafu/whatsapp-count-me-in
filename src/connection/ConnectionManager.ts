@@ -101,7 +101,9 @@ export class ConnectionManager {
       const { state, saveCreds } = await this.deps.authState.load();
       // requestPairingCode() persists a provisional `me`; if the socket dies before
       // linking, Baileys would log in with it (401 -> wipe) instead of registering.
-      if (!state.creds.registered && state.creds.me) {
+      // Only pair-success writes `account`, for QR and code alike. `registered` is no
+      // test: the QR flow never sets it, and the code flow sets it before pair-success.
+      if (!state.creds.account && state.creds.me) {
         delete state.creds.me;
         state.creds.pairingCode = undefined;
       }

@@ -4,6 +4,7 @@ import { Pairing } from '../connection/Pairing.js';
 import type { Alert, Notifier } from '../notify/Notifier.js';
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const MINUTE = 60_000;
 
 /** Exercises the real `qrcode` renderer, so no fake timers here. */
 describe('Pairing', () => {
@@ -55,7 +56,7 @@ describe('Pairing', () => {
     const nextSock = { requestPairingCode: vi.fn(async () => 'WXYZ5678') } as unknown as WASocket;
 
     await pairing.handleQr('2@abc', sock);
-    clock += 10_000;
+    clock += 5 * MINUTE;
     pairing.beginSocketWindow();
     await pairing.handleQr('2@def', nextSock);
 
@@ -89,6 +90,98 @@ describe('Pairing', () => {
     await pairing.handleQr('2@ghi', sock);
     expect(alerts).toHaveLength(2);
     expect(sock.requestPairingCode).toHaveBeenCalledTimes(2);
+  });
+
+  describe('pairing-code throttle', () => {
+    // Each code request pushes a notification to the phone, and WhatsApp answers
+    // rate-overlimit after a handful in a row.
+    const rateLimited = () => Object.assign(new Error('rate-overlimit'), { data: 429 });
+
+    /** Starts a new socket at `at` and returns how many codes were requested so far. */
+    async function socketAt(pairing: Pairing, setClock: (ms: number) => void, at: number): Promise<number> {
+      setClock(at);
+      pairing.beginSocketWindow();
+      await pairing.handleQr(`2@${at}`, sock);
+      return (sock.requestPairingCode as ReturnType<typeof vi.fn>).mock.calls.length;
+    }
+
+    it('doubles the gap between codes, starting at 5 minutes', async () => {
+      let clock = 0;
+      const pairing = new Pairing(notifier, '34600111222', () => clock);
+      const at = (ms: number) => socketAt(pairing, v => { clock = v; }, ms);
+
+      expect(await at(0)).toBe(1);
+      expect(await at(3 * MINUTE)).toBe(1);
+      expect(await at(5 * MINUTE)).toBe(2);
+      expect(await at(14 * MINUTE)).toBe(2);
+      expect(await at(15 * MINUTE)).toBe(3);
+      expect(await at(34 * MINUTE)).toBe(3);
+      expect(await at(35 * MINUTE)).toBe(4);
+    });
+
+    it('never waits more than an hour between codes', async () => {
+      let clock = 0;
+      const pairing = new Pairing(notifier, '34600111222', () => clock);
+      const at = (ms: number) => socketAt(pairing, v => { clock = v; }, ms);
+
+      for (const minute of [0, 5, 15, 35, 75, 155]) await at(minute * MINUTE);
+      expect(await at(214 * MINUTE)).toBe(6);
+      expect(await at(215 * MINUTE)).toBe(7);
+    });
+
+    it('asks only on the first QR of a socket, so a code never arrives with seconds left', async () => {
+      let clock = 0;
+      const pairing = new Pairing(notifier, '34600111222', () => clock);
+
+      await socketAt(pairing, v => { clock = v; }, 0);
+      await socketAt(pairing, v => { clock = v; }, 4 * MINUTE);
+      clock = 6 * MINUTE;
+      await pairing.handleQr('2@rotated', sock);
+
+      expect(sock.requestPairingCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the QR alone with the time of the next code while waiting', async () => {
+      let clock = new Date('2026-12-17T08:00:00').getTime();
+      const start = clock;
+      const pairing = new Pairing(notifier, '34600111222', () => clock);
+
+      await socketAt(pairing, v => { clock = v; }, start);
+      await pairing.reset('superseded');
+      await socketAt(pairing, v => { clock = v; }, start + 2 * MINUTE);
+
+      const body = alerts.at(-1)?.body ?? '';
+      expect(body).not.toContain('Pairing code:');
+      expect(body).toContain('scan the attached QR code');
+      expect(alerts.at(-1)?.copyText).toBeUndefined();
+      expect(body).toContain('Next pairing code: about 08:05:00 (server time).');
+    });
+
+    it('pauses codes for an hour after rate-overlimit, even across a credential reset', async () => {
+      let clock = new Date('2026-12-17T08:00:00').getTime();
+      const start = clock;
+      const pairing = new Pairing(notifier, '34600111222', () => clock);
+      const at = (ms: number) => socketAt(pairing, v => { clock = v; }, start + ms);
+      (sock.requestPairingCode as ReturnType<typeof vi.fn>).mockRejectedValueOnce(rateLimited());
+
+      expect(await at(0)).toBe(1);
+      await pairing.reset('superseded');
+      expect(await at(10 * MINUTE)).toBe(1);
+      expect(alerts.at(-1)?.body).toContain(
+        'WhatsApp is limiting pairing codes. Next try: about 09:00:00 (server time).',
+      );
+      expect(await at(60 * MINUTE)).toBe(2);
+    });
+
+    it('starts over with an immediate code once the bot was linked', async () => {
+      let clock = 0;
+      const pairing = new Pairing(notifier, '34600111222', () => clock);
+
+      await socketAt(pairing, v => { clock = v; }, 0);
+      await pairing.reset('linked');
+
+      expect(await socketAt(pairing, v => { clock = v; }, MINUTE)).toBe(2);
+    });
   });
 
   it('offers the pairing code as copyable text', async () => {
@@ -210,6 +303,18 @@ describe('Pairing', () => {
       await pairing.handleQr('2@def', sock);
 
       expect(terminalPrints()).toBe(2);
+    });
+
+    it('prints the QR when the throttle leaves the socket without a code', async () => {
+      let clock = 0;
+      const pairing = new Pairing(notifier, '34600111222', () => clock, { hasRemoteChannels: true });
+
+      await pairing.handleQr('2@abc', sock);
+      clock += MINUTE;
+      pairing.beginSocketWindow();
+      await pairing.handleQr('2@def', sock);
+
+      expect(terminalPrints()).toBe(1);
     });
 
     it('prints every rotation while the QR is the only way in', async () => {
