@@ -13,6 +13,17 @@ const ALERT_SUBJECT = 'WhatsApp re-link required';
  * ended". Observed in production as ~160s; not exposed by Baileys.
  */
 const PAIRING_WINDOW_MS = 160_000;
+/**
+ * Every code request pushes a notification to the phone, and WhatsApp answers
+ * rate-overlimit after about seven in a row (seen in production). The first code
+ * of an outage is immediate; later ones wait 5 min, then 10, 20, 40, and at most
+ * an hour. A socket whose first QR comes before the next code is due gets none.
+ */
+const CODE_BACKOFF_BASE_MS = 5 * 60_000;
+const CODE_BACKOFF_MAX_MS = 60 * 60_000;
+/** How long to stop asking after WhatsApp answers rate-overlimit. */
+const RATE_LIMIT_PAUSE_MS = 60 * 60_000;
+const RATE_LIMIT_STATUS = 429;
 
 /** Why a pairing window ended; decides the closing text of the pushed alert. */
 export type PairingOutcome = 'linked' | 'superseded';
@@ -48,8 +59,14 @@ export class Pairing {
   private lastPushAt: number | null = null;
   private windowId = 0;
   private pairingCode: string | null = null;
-  private hasRequestedCode = false;
-  private hasCodeRequestFailed = false;
+  /** Whether this socket's first QR already decided on a code. */
+  private hasConsideredCode = false;
+  /** Codes requested since the bot was last linked; drives the back-off. */
+  private codesRequested = 0;
+  /** No code is requested before this time. Survives a credential reset. */
+  private nextCodeAt: number | null = null;
+  /** Whether `nextCodeAt` comes from WhatsApp's rate limit rather than the back-off. */
+  private isCodePaused = false;
   /** A code the operator has not been shown yet; bypasses the push throttle. */
   private hasUnpushedCode = false;
   /** When the current socket's code and QR stop working; set on its first QR. */
@@ -76,6 +93,11 @@ export class Pairing {
     this.windowId += 1;
     this.lossReason = lossReason ?? null;
     this.beginSocketWindow();
+    if (outcome === 'linked') {
+      this.codesRequested = 0;
+      this.nextCodeAt = null;
+      this.isCodePaused = false;
+    }
     if (pushedKey === null) return false;
     try {
       await this.notifier.resolve?.(pushedKey, RESOLUTIONS[outcome]);
@@ -87,13 +109,13 @@ export class Pairing {
 
   /**
    * Called for every new socket. A pairing code is bound to the socket that
-   * issued it, so it must be re-requested; the push throttle deliberately
-   * survives, since sockets churn while nobody has linked the bot yet.
+   * issued it, so the old one is dropped and a new one requested when the code
+   * back-off allows; the push throttle deliberately survives, since sockets
+   * churn while nobody has linked the bot yet.
    */
   beginSocketWindow(): void {
     this.pairingCode = null;
-    this.hasRequestedCode = false;
-    this.hasCodeRequestFailed = false;
+    this.hasConsideredCode = false;
     this.socketExpiresAt = null;
   }
 
@@ -131,7 +153,7 @@ export class Pairing {
   private shouldPrintQrToTerminal(): boolean {
     if (!this.options.hasRemoteChannels) return true;
     if (!this.phoneNumber) return true;
-    return this.hasCodeRequestFailed;
+    return this.pairingCode === null;
   }
 
   private replaceKey(): string {
@@ -157,6 +179,7 @@ export class Pairing {
       : [
           'On your phone: WhatsApp > Settings > Linked devices > Link a device,',
           'then scan the attached QR code.',
+          ...this.nextCodeLines(),
         ];
 
     return [
@@ -175,13 +198,28 @@ export class Pairing {
 
   private validityLine(): string {
     if (this.socketExpiresAt === null) return '';
-    const until = new Date(this.socketExpiresAt).toLocaleTimeString('en-GB');
-    return `Valid until about ${until} (server time).\n`;
+    return `Valid until about ${formatServerTime(this.socketExpiresAt)} (server time).\n`;
+  }
+
+  /** Tells the operator when a code is coming, if this socket has none. */
+  private nextCodeLines(): string[] {
+    if (!this.phoneNumber || this.nextCodeAt === null) return [];
+    const at = formatServerTime(this.nextCodeAt);
+    return this.isCodePaused
+      ? ['', `WhatsApp is limiting pairing codes. Next try: about ${at} (server time).`]
+      : ['', `Next pairing code: about ${at} (server time).`];
   }
 
   private async requestPairingCodeOnce(sock: WASocket, windowId: number): Promise<void> {
-    if (!this.phoneNumber || this.hasRequestedCode) return;
-    this.hasRequestedCode = true;
+    if (!this.phoneNumber || this.hasConsideredCode) return;
+    // Only the first QR may ask: a code requested later would expire with the socket in seconds.
+    this.hasConsideredCode = true;
+    if (this.nextCodeAt !== null && this.now() < this.nextCodeAt) return;
+
+    const backoffMs = Math.min(CODE_BACKOFF_BASE_MS * 2 ** this.codesRequested, CODE_BACKOFF_MAX_MS);
+    this.codesRequested += 1;
+    this.nextCodeAt = this.now() + backoffMs;
+    this.isCodePaused = false;
     try {
       const code = await sock.requestPairingCode(this.phoneNumber);
       if (windowId !== this.windowId) return;
@@ -189,7 +227,10 @@ export class Pairing {
       this.hasUnpushedCode = true;
       console.log('Pairing code requested; delivered via alert channels.');
     } catch (err) {
-      this.hasCodeRequestFailed = true;
+      if (isRateLimited(err)) {
+        this.nextCodeAt = this.now() + RATE_LIMIT_PAUSE_MS;
+        this.isCodePaused = true;
+      }
       console.error('Could not request a pairing code, falling back to QR only:', err);
     }
   }
@@ -211,4 +252,13 @@ export class Pairing {
       console.error('Failed to generate QR code:', err);
     }
   }
+}
+
+function formatServerTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString('en-GB');
+}
+
+/** Baileys rejects with a Boom whose `data` is the IQ error code, e.g. `rate-overlimit` (429). */
+function isRateLimited(err: unknown): boolean {
+  return (err as { data?: unknown } | null)?.data === RATE_LIMIT_STATUS;
 }

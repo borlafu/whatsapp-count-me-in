@@ -153,9 +153,31 @@ describe('ConnectionManager', () => {
       expect(creds['pairingCode']).toBeUndefined();
     });
 
-    it('keeps the identity of a registered session', async () => {
+    it('drops the identity of a phone-code pairing interrupted before pair-success', async () => {
+      // Baileys sets `registered` at companion_finish, before the phone confirms the link.
+      const h = createHarness({
+        creds: { registered: true, me: { id: '34600111222@s.whatsapp.net', name: '~' }, pairingCode: 'ABCD1234' },
+      });
+
+      await h.manager.start();
+
+      const creds = (h.receivedStates[0] as unknown as { creds: Record<string, unknown> }).creds;
+      expect(creds['me']).toBeUndefined();
+    });
+
+    it('keeps the identity of a session linked with a pairing code', async () => {
       const me = { id: '34600111222:1@s.whatsapp.net', name: 'Bot' };
-      const h = createHarness({ creds: { registered: true, me } });
+      const h = createHarness({ creds: { registered: true, me, account: {} } });
+
+      await h.manager.start();
+
+      const creds = (h.receivedStates[0] as unknown as { creds: Record<string, unknown> }).creds;
+      expect(creds['me']).toEqual(me);
+    });
+
+    it('keeps the identity of a session linked by QR, which Baileys never marks registered', async () => {
+      const me = { id: '34600111222:1@s.whatsapp.net', name: 'Bot' };
+      const h = createHarness({ creds: { registered: false, me, account: {} } });
 
       await h.manager.start();
 
@@ -576,15 +598,16 @@ describe('ConnectionManager', () => {
       expect(sock.requestPairingCode).toHaveBeenCalledTimes(1);
     });
 
-    it('requests a fresh pairing code for every new socket', async () => {
+    it('requests a fresh pairing code for a new socket once the code back-off allows', async () => {
       // A code is bound to the socket that issued it, so a reconnect while
-      // still unlinked must not keep advertising the previous one.
+      // still unlinked must not keep advertising the previous one. Codes are
+      // spaced out (first gap 5 min) so the phone is not rate-limited.
       const h = createHarness({ phoneNumber: '34600111222' });
       await h.manager.start();
 
       await emitQr(h, h.sockets[0]!, 'qr-1');
       await h.close(h.sockets[0]!, wsError(DisconnectReason.timedOut, 'QR refs attempts ended'));
-      await h.advance(1_000);
+      await h.advance(5 * 60_000);
 
       const next = h.sockets[1]!;
       await emitQr(h, next, 'qr-2');

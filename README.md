@@ -189,8 +189,14 @@ warning. Every alert is also written to the process log, so with no channel
 configured you still get the instructions there, which is fine for local development.
 
 The QR code is rendered in the terminal only when it is the sole way in: no remote channel, no
-`WA_PHONE_NUMBER`, or the pairing code could not be requested. With Telegram plus a
+`WA_PHONE_NUMBER`, or no pairing code for the current connection. With Telegram plus a
 phone number configured, the log carries the pairing code and the QR image stays off disk.
+
+Each pairing code also pushes a notification to your phone, and WhatsApp refuses codes
+(`rate-overlimit`) after a handful in a row. So while the bot is unlinked, the first code is
+immediate and later ones wait 5, 10, 20 and 40 minutes, then once an hour; after a
+`rate-overlimit` the bot stops asking for an hour. In between, the alert carries the QR code and
+says when the next code is due.
 
 > **Security:** a QR code or pairing code grants full control of the linked WhatsApp account.
 > Point alerts at a private Telegram chat you control, and keep `.env` out of
