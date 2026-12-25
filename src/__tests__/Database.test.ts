@@ -677,6 +677,38 @@ describe('DatabaseManager schema v9 migration', () => {
   });
 });
 
+describe('DatabaseManager schema v10 migration', () => {
+  const testDbPath = path.join(process.cwd(), 'test-migration-v10.db');
+
+  /** A database as the previous release left it, with one drawn event. */
+  function buildV9Db(keepColumn: boolean) {
+    if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
+    const current = new DatabaseManager(testDbPath);
+    const id = current.createEvent('a@g.us', 'Padel', 8, true, 'x', '2026-04-15T18:00:00.000Z', 'UTC');
+    current.setGroupsTriggered(id);
+    current.close();
+    const raw = new Database(testDbPath);
+    if (!keepColumn) raw.exec(`ALTER TABLE events DROP COLUMN pending_draw_text`);
+    raw.prepare(`UPDATE meta SET value = '9' WHERE key = 'schema_version'`).run();
+    raw.close();
+  }
+
+  it.each([
+    ['adds the column without re-sending draws that already happened', false],
+    ['tolerates a column left behind by a rollback', true],
+  ])('%s', (_name, keepColumn) => {
+    buildV9Db(keepColumn);
+
+    const db = new DatabaseManager(testDbPath);
+    const event = db.getActiveEvent('a@g.us')!;
+    db.close();
+    fs.unlinkSync(testDbPath);
+
+    expect(event.groups_triggered).toBe(1);
+    expect(event.pending_draw_text).toBeNull();
+  });
+});
+
 describe('holdsSpot', () => {
   it.each(['joined', 'pending_promotion'] as const)('is true for %s', status => {
     expect(holdsSpot(status)).toBe(true);

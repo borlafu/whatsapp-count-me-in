@@ -347,7 +347,11 @@ export class CommandHandler {
         const groupSize = this.db.getGroupSize(chatId);
         const groups = this.eventService.makeGroups(event.id, groupSize);
         const text = formatGroups(groups, groupSize, locale, t);
-        if (text) await this.safeReply(msg, chatId, sock, text);
+        if (text) {
+          await this.safeReply(msg, chatId, sock, text);
+          // These teams replace an automatic draw still waiting to be sent.
+          this.db.clearPendingDraw(event.id);
+        }
       }
     }
   }
@@ -543,6 +547,8 @@ export class CommandHandler {
       return await this.safeReply(msg, chatId, sock, t(locale, 'groupsNotEnough'));
     }
     await this.safeReply(msg, chatId, sock, text);
+    // These teams replace an automatic draw still waiting to be sent.
+    this.db.clearPendingDraw(event.id);
   }
 
   async handleStatus(msg: WAMessage, chatId: string, sock: WASocket, locale: Locale) {

@@ -1,4 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Scheduler } from '../Scheduler.js';
 import { EventService } from '../EventService.js';
 import { DatabaseManager } from '../Database.js';
@@ -641,5 +643,131 @@ describe('Scheduler auto-repeat', () => {
     tickAt(AR_JUST_AFTER);
 
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Auto-repeat'));
+  });
+});
+
+describe('Scheduler automatic draw delivery', () => {
+  const chatId = '12345@g.us';
+  const adminId = 'admin@s.whatsapp.net';
+  const EVENT_AT = '2026-04-15T18:00:00.000Z';
+  const DRAW_AT = Date.parse('2026-04-15T17:30:00.000Z');
+  const MINUTE = 60_000;
+
+  let db: DatabaseManager;
+  let service: EventService;
+  let sendMessage: ReturnType<typeof vi.fn<(chatId: string, text: string) => Promise<void>>>;
+  let eventId: number;
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    db = new DatabaseManager(':memory:');
+    service = new EventService(db);
+    sendMessage = vi.fn().mockResolvedValue(undefined);
+    eventId = seedEvent(db);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** Eight players, so a second random draw matching the first by chance is unlikely. */
+  function seedEvent(target: DatabaseManager): number {
+    const id = Number(target.createEvent(chatId, 'Padel', 8, true, adminId, EVENT_AT, 'UTC'));
+    target.setAutoGroupOffsetMin(chatId, 60);
+    for (let i = 1; i <= 8; i++) target.addParticipant(id, `u${i}@s.whatsapp.net`, `User ${i}`, 'joined');
+    return id;
+  }
+
+  /** One tick of a fresh scheduler, as after a reconnect, with its sends settled. */
+  async function tickAt(nowMs: number) {
+    const scheduler = new Scheduler(db, service, sendMessage, cid => db.getLocale(cid), () => nowMs);
+    scheduler.start();
+    scheduler.stop();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+
+  const sentTexts = () => sendMessage.mock.calls.map(call => call[1]);
+
+  it('sends the same teams again after a failed send, then stops', async () => {
+    sendMessage.mockRejectedValueOnce(new Error('Connection Closed'));
+
+    await tickAt(DRAW_AT);
+    await tickAt(DRAW_AT + MINUTE);
+    await tickAt(DRAW_AT + 2 * MINUTE);
+
+    expect(sentTexts()).toHaveLength(2);
+    expect(sentTexts()[0]).toContain('Group 1');
+    expect(sentTexts()[1]).toBe(sentTexts()[0]);
+  });
+
+  it('keeps sign-ups closed while the teams wait to be sent', async () => {
+    sendMessage.mockRejectedValueOnce(new Error('Connection Closed'));
+
+    await tickAt(DRAW_AT);
+
+    expect(service.joinEvent(chatId, 'late@s.whatsapp.net', 'Late').messageKey).toBe('registrationsClosed');
+  });
+
+  it('sends the same teams after a restart', async () => {
+    const dbPath = path.join(process.cwd(), 'test-pending-draw.db');
+    fs.rmSync(dbPath, { force: true });
+    try {
+      db = new DatabaseManager(dbPath);
+      service = new EventService(db);
+      seedEvent(db);
+      sendMessage.mockRejectedValueOnce(new Error('Connection Closed'));
+      await tickAt(DRAW_AT);
+      db.close();
+
+      db = new DatabaseManager(dbPath);
+      service = new EventService(db);
+      await tickAt(DRAW_AT + MINUTE);
+      await tickAt(DRAW_AT + 2 * MINUTE);
+
+      expect(sentTexts()).toHaveLength(2);
+      expect(sentTexts()[1]).toBe(sentTexts()[0]);
+    } finally {
+      db.close();
+      fs.rmSync(dbPath, { force: true });
+    }
+  });
+
+  it('does not send twice when a send takes longer than a tick', async () => {
+    vi.useFakeTimers();
+    let finishSend = () => {};
+    sendMessage.mockReturnValueOnce(new Promise<void>(resolve => { finishSend = resolve; }));
+    const scheduler = new Scheduler(db, service, sendMessage, cid => db.getLocale(cid), () => DRAW_AT);
+
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+
+    finishSend();
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
+    scheduler.stop();
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up once the event has started', async () => {
+    sendMessage.mockRejectedValueOnce(new Error('Connection Closed'));
+
+    await tickAt(DRAW_AT);
+    await tickAt(Date.parse(EVENT_AT) + MINUTE);
+    await tickAt(Date.parse(EVENT_AT) + 2 * MINUTE);
+
+    expect(sentTexts()).toHaveLength(2);
+    expect(sentTexts()[1]).toContain('concluded');
+  });
+
+  it('drops the unsent teams when the event is rescheduled', async () => {
+    sendMessage.mockRejectedValueOnce(new Error('Connection Closed'));
+
+    await tickAt(DRAW_AT);
+    db.updateEventSchedule(eventId, '2026-04-16T18:00:00.000Z', 'UTC');
+    await tickAt(DRAW_AT + MINUTE);
+
+    expect(sentTexts()).toHaveLength(1);
+    expect(db.getActiveEvent(chatId)!.groups_triggered).toBe(0);
   });
 });
