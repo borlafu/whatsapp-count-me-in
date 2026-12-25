@@ -187,6 +187,7 @@ fill in what you need; `pnpm start` and the PM2 setup both load `.env` automatic
 | `PROMOTION_TIMEOUT_HOURS` | Hours a freed spot waits for the person it was offered to before moving to the next on the waitlist. Default `8`; `0` keeps the spot until they answer. |
 | `BACKUP_KEEP` | Daily backups kept of each database (`events.db` and the WhatsApp session). Default `7`; `0` turns backups off. |
 | `BACKUP_DIR` | Where backups are written. Default `backups/`. |
+| `BACKUP_AGE_RECIPIENT` | age public key for the optional [off-server copy](OPERATIONS.md#off-server-copy) of `events.db`. |
 | `HEARTBEAT_FILE` | Heartbeat file the Docker healthcheck reads. Default: a file in the system temp folder. |
 | `NOTIFY_TELEGRAM_BOT_TOKEN` / `NOTIFY_TELEGRAM_CHAT_ID` | Sends alerts (and the QR image) through a Telegram bot. |
 
