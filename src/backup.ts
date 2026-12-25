@@ -32,7 +32,7 @@ function parseBackupTime(file: string, name: string): number | null {
 }
 
 /** This database's backups, newest first. */
-async function listBackups(dir: string, name: string): Promise<Array<{ file: string; at: number }>> {
+export async function listBackups(dir: string, name: string): Promise<Array<{ file: string; at: number }>> {
   const files = await readdir(dir);
   return files
     .map(file => ({ file, at: parseBackupTime(file, name) }))

@@ -186,6 +186,7 @@ fill in what you need; `pnpm start` and the PM2 setup both load `.env` automatic
 | `BUTTON_CHATS` | Groups that get tap buttons under the bot's messages: group ids separated by commas, or `*` for all. Unset sends plain text. See [Buttons](OPERATIONS.md#buttons) before turning it on. |
 | `BACKUP_KEEP` | Daily backups kept of each database (`events.db` and the WhatsApp session). Default `7`; `0` turns backups off. |
 | `BACKUP_DIR` | Where backups are written. Default `backups/`. |
+| `BACKUP_AGE_RECIPIENT` | age public key for the optional [off-server copy](OPERATIONS.md#off-server-copy) of `events.db`. |
 | `HEARTBEAT_FILE` | Heartbeat file the Docker healthcheck reads. Default: a file in the system temp folder. |
 | `NOTIFY_TELEGRAM_BOT_TOKEN` / `NOTIFY_TELEGRAM_CHAT_ID` | Sends alerts (and the QR image) through a Telegram bot. |
 
