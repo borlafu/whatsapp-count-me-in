@@ -7,6 +7,12 @@ import { formatCountdown, formatEventDate, formatGroups, formatPeriod } from './
 /** How long a freed spot waits for its offered person before moving on. */
 export const DEFAULT_PROMOTION_TTL_MS = 8 * 60 * 60_000;
 
+/**
+ * Events whose draw is being sent, so a slow send is not repeated by the next tick
+ * nor by the scheduler a reconnect creates. Kept per database.
+ */
+const drawsInFlight = new WeakMap<DatabaseManager, Set<number>>();
+
 export class Scheduler {
   private handle: ReturnType<typeof setInterval> | null = null;
 
@@ -66,6 +72,22 @@ export class Scheduler {
       .catch(console.error);
   }
 
+  /** Sends a stored draw and forgets it once sent; after a failure the next tick tries again. */
+  private async sendDraw(eventId: number, chatId: string, text: string): Promise<void> {
+    const inFlight = drawsInFlight.get(this.db) ?? new Set<number>();
+    drawsInFlight.set(this.db, inFlight);
+    if (inFlight.has(eventId)) return;
+    inFlight.add(eventId);
+    try {
+      await this.sendMessage(chatId, text);
+      this.db.clearPendingDraw(eventId, text);
+    } catch (err) {
+      console.error(`Could not send the teams of event ${eventId} to ${chatId}; will retry:`, err);
+    } finally {
+      inFlight.delete(eventId);
+    }
+  }
+
   private tick() {
     const now = this.nowFn();
     this.expirePromotions(now);
@@ -100,6 +122,11 @@ export class Scheduler {
       return;
     }
 
+    if (event.pending_draw_text) {
+      void this.sendDraw(event.id, event.chat_id, event.pending_draw_text);
+      return;
+    }
+
     // Close-and-group trigger: read live so a setting changed after the event
     // was created still applies to it.
     const groupOffsetMin = this.db.getAutoGroupOffsetMin(event.chat_id);
@@ -108,12 +135,13 @@ export class Scheduler {
       !event.groups_triggered &&
       msUntilEvent <= groupOffsetMin * 60_000
     ) {
-      this.db.setGroupsTriggered(event.id);
       const groupSize = this.db.getGroupSize(event.chat_id);
       const groups = this.eventService.makeGroups(event.id, groupSize);
       const groupsText = formatGroups(groups, groupSize, locale, t);
       const msg = t(locale, 'closedForGroups', event.title) + (groupsText ? `\n\n${groupsText}` : '');
-      this.sendMessage(event.chat_id, msg).catch(console.error);
+      // Stored before sending, so neither a failed send nor a restart loses the teams.
+      this.db.setGroupsTriggered(event.id, msg);
+      void this.sendDraw(event.id, event.chat_id, msg);
       return;
     }
 

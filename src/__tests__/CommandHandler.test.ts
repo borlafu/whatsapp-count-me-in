@@ -1764,6 +1764,32 @@ describe('CommandHandler', () => {
 
       expect(lastReply()).toMatch(/Random Groups \(of 3\)/);
     });
+
+    it('new teams after a promotion replace an automatic draw still waiting to be sent', async () => {
+      service.createEvent(chatId, 'Party', 2, adminId);
+      for (let i = 1; i <= 2; i++) service.joinEvent(chatId, `u${i}@s.whatsapp.net`, `User ${i}`);
+      service.joinEvent(chatId, 'w@s.whatsapp.net', 'Waiting');
+      db.setGroupsTriggered(db.getActiveEvent(chatId)!.id, 'unsent teams');
+      service.leaveEvent(chatId, 'u1@s.whatsapp.net');
+
+      await handler.handleCommand(createMockMsg('!join', false, 'w@s.whatsapp.net'), mockSock);
+
+      expect(db.getActiveEvent(chatId)!.pending_draw_text).toBeNull();
+    });
+
+    it('!groups replaces an automatic draw still waiting to be sent, once its own teams are out', async () => {
+      adminSock();
+      service.createEvent(chatId, 'Party', 6, adminId);
+      for (let i = 1; i <= 6; i++) service.joinEvent(chatId, `u${i}@s.whatsapp.net`, `User ${i}`);
+      db.setGroupsTriggered(db.getActiveEvent(chatId)!.id, 'unsent teams');
+
+      mockSock.sendMessage.mockRejectedValueOnce(new Error('Connection Closed')).mockRejectedValueOnce(new Error('Connection Closed'));
+      await handler.handleCommand(createMockMsg('!groups', true, adminId), mockSock).catch(() => {});
+      expect(db.getActiveEvent(chatId)!.pending_draw_text).toBe('unsent teams');
+
+      await handler.handleCommand(createMockMsg('!groups', true, adminId), mockSock);
+      expect(db.getActiveEvent(chatId)!.pending_draw_text).toBeNull();
+    });
   });
 
   describe('!autogroup', () => {

@@ -16,6 +16,8 @@ export interface WhatsAppEvent {
   timezone?: string;
   close_and_group_offset_min?: number;
   groups_triggered?: number;
+  /** The automatic draw's message while it still has to reach the chat; null once sent. */
+  pending_draw_text?: string | null;
   last_reminder_date?: string;
 }
 
@@ -58,7 +60,7 @@ export interface ParticipationRow {
  */
 const ATTENDED_STATUSES = ['joined'] as const;
 
-const CURRENT_SCHEMA_VERSION = 9;
+const CURRENT_SCHEMA_VERSION = 10;
 
 /** Members per team when a chat has not set its own size. */
 export const DEFAULT_GROUP_SIZE = 4;
@@ -235,6 +237,14 @@ export class DatabaseManager {
         this.db.exec(`ALTER TABLE chat_settings ADD COLUMN group_size INTEGER;`);
       }
     }
+    if (version < 10) {
+      // The automatic draw's message until it is sent, so a failed send or a
+      // restart repeats the same teams. Column check as above.
+      const eventColumns = this.db.prepare(`PRAGMA table_info(events)`).all() as Array<{ name: string }>;
+      if (!eventColumns.some(c => c.name === 'pending_draw_text')) {
+        this.db.exec(`ALTER TABLE events ADD COLUMN pending_draw_text TEXT;`);
+      }
+    }
   }
 
   getMemberNames(): [string, string][] {
@@ -283,7 +293,7 @@ export class DatabaseManager {
   }
 
   updateEventSchedule(eventId: number | bigint, eventAt: string, timezone: string): void {
-    this.db.prepare(`UPDATE events SET event_at = ?, timezone = ?, groups_triggered = 0 WHERE id = ?`)
+    this.db.prepare(`UPDATE events SET event_at = ?, timezone = ?, groups_triggered = 0, pending_draw_text = NULL WHERE id = ?`)
       .run(eventAt, timezone, eventId);
   }
 
@@ -296,8 +306,15 @@ export class DatabaseManager {
     this.db.prepare(`UPDATE events SET last_reminder_date = ? WHERE id = ?`).run(date, eventId);
   }
 
-  setGroupsTriggered(eventId: number | bigint): void {
-    this.db.prepare(`UPDATE events SET groups_triggered = 1 WHERE id = ?`).run(eventId);
+  /** Closes sign-ups for the draw, keeping its message (if any) until clearPendingDraw. */
+  setGroupsTriggered(eventId: number | bigint, pendingDrawText: string | null = null): void {
+    this.db.prepare(`UPDATE events SET groups_triggered = 1, pending_draw_text = ? WHERE id = ?`).run(pendingDrawText, eventId);
+  }
+
+  /** Forgets the unsent draw. With `text`, only if that is still the draw waiting to be sent. */
+  clearPendingDraw(eventId: number | bigint, text?: string): void {
+    this.db.prepare(`UPDATE events SET pending_draw_text = NULL WHERE id = ? AND pending_draw_text = COALESCE(?, pending_draw_text)`)
+      .run(eventId, text ?? null);
   }
 
   getRemindersEnabled(chatId: string): boolean {
