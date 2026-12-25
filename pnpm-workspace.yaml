@@ -23,3 +23,8 @@ allowBuilds:
   esbuild: true
   protobufjs: true
   sharp: true
+
+# pnpm waits a day before installing a new release. This security release is let
+# through early; the entry can go at the next Baileys bump.
+minimumReleaseAgeExclude:
+  - '@whiskeysockets/baileys@7.3.1'
