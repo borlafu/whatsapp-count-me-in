@@ -20,6 +20,14 @@ export interface MessageTemplates {
   unexpectedArgs: (extra: string, usage: string) => string;
   unknownCommand: (typed: string, suggestion: string) => string;
 
+  // Buttons
+  buttonJoin: () => string;
+  buttonJoinWaitlist: () => string;
+  buttonConfirm: () => string;
+  buttonDecline: () => string;
+  buttonStale: () => string;
+  buttonNotYours: () => string;
+
   // Join
   joinUsage: () => string;
   waitlistUsage: () => string;
@@ -169,6 +177,12 @@ const messages: Record<Locale, MessageTemplates> = {
     eventInPast: () => '⚠️ That date and time has already passed. Pick a future date for the event.',
     unexpectedArgs: (extra, usage) => `⚠️ I did not understand "${extra}", so I did nothing.\n${usage}`,
     unknownCommand: (typed, suggestion) => `❓ "${typed}" is not a command. Did you mean ${suggestion}?`,
+    buttonJoin: () => "✅ I'm in",
+    buttonJoinWaitlist: () => '⏳ Join waitlist',
+    buttonConfirm: () => '✅ Confirm spot',
+    buttonDecline: () => '❌ Decline',
+    buttonStale: () => 'That button belongs to an earlier event. Use !status to see the current one.',
+    buttonNotYours: () => 'That spot was offered to someone else. Use !join to sign up or !leave to withdraw.',
     joinUsage: () => 'Usage: !join — no arguments. To sign up someone else: !invite "Name" or !invite @member',
     waitlistUsage: () => 'Usage: !waitlist — no arguments.',
     noActiveEvent: () => 'No active event in this group.',
@@ -310,6 +324,12 @@ const messages: Record<Locale, MessageTemplates> = {
     eventInPast: () => '⚠️ Esa fecha y hora ya han pasado. Elige una fecha futura para el evento.',
     unexpectedArgs: (extra, usage) => `⚠️ No he entendido "${extra}", así que no he hecho nada.\n${usage}`,
     unknownCommand: (typed, suggestion) => `❓ "${typed}" no es un comando. ¿Querías decir ${suggestion}?`,
+    buttonJoin: () => '✅ Me apunto',
+    buttonJoinWaitlist: () => '⏳ Lista de espera',
+    buttonConfirm: () => '✅ Confirmar plaza',
+    buttonDecline: () => '❌ Rechazar',
+    buttonStale: () => 'Ese botón es de un evento anterior. Usa !estado para ver el actual.',
+    buttonNotYours: () => 'Esa plaza se ha ofrecido a otra persona. Usa !unirse para apuntarte o !salir para borrarte.',
     joinUsage: () => 'Uso: !unirse — sin argumentos. Para apuntar a otra persona: !invitar "Nombre" o !invitar @miembro',
     waitlistUsage: () => 'Uso: !espera — sin argumentos.',
     noActiveEvent: () => 'No hay ningún evento activo en este grupo.',

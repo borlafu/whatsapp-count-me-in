@@ -7,7 +7,7 @@ import { pinToday } from './clock.js';
 describe('Scheduler', () => {
   let db: DatabaseManager;
   let eventService: EventService;
-  let sendMessage: ReturnType<typeof vi.fn<(chatId: string, text: string) => Promise<void>>>;
+  let sendMessage: ReturnType<typeof vi.fn<ConstructorParameters<typeof Scheduler>[2]>>;
   let scheduler: Scheduler;
 
   const chatId = '12345@g.us';
@@ -230,11 +230,15 @@ describe('Scheduler', () => {
 
       expect(sendMessage).toHaveBeenCalledWith(
         chatId,
-        expect.stringContaining('Reminder')
+        expect.stringContaining('Reminder'),
+        undefined,
+        [{ id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" }],
       );
       expect(sendMessage).toHaveBeenCalledWith(
         chatId,
-        expect.stringContaining('Reminder Event')
+        expect.stringContaining('Reminder Event'),
+        undefined,
+        [{ id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" }],
       );
     });
 
@@ -250,7 +254,9 @@ describe('Scheduler', () => {
 
       expect(sendMessage).toHaveBeenCalledWith(
         chatId,
-        expect.stringContaining('Reminder')
+        expect.stringContaining('Reminder'),
+        undefined,
+        [{ id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" }],
       );
     });
 
@@ -367,7 +373,9 @@ describe('Scheduler', () => {
       // 3 available out of 5
       expect(sendMessage).toHaveBeenCalledWith(
         chatId,
-        expect.stringContaining('3/5')
+        expect.stringContaining('3/5'),
+        undefined,
+        expect.anything(),
       );
     });
   });

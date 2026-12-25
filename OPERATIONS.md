@@ -76,3 +76,36 @@ Skipping that step does not damage anything, but the bot starts a new pairing se
 to link the device again. Do not move files back out of `legacy-multifile/`: the session advances in
 `auth.db`, so a stale copy can break decryption. The folder is safe to delete once the bot has run
 stably for a while.
+
+## Buttons
+
+`BUTTON_CHATS` turns on tap buttons per group. WhatsApp has no official support for buttons sent
+this way: it can stop showing them at any time, and an app that hides the buttons may hide the whole
+message, participant list included. Typed commands always work.
+
+### Turning them on
+
+1. Create an event in the group, then list the latest group ids from the bot's folder:
+
+   ```bash
+   node -e "console.table(require('better-sqlite3')('events.db',{readonly:true}).prepare('SELECT chat_id,title FROM events ORDER BY id DESC LIMIT 10').all())"
+   ```
+
+2. Set `BUTTON_CHATS` in the server's `.env` and run `pm2 reload ecosystem.config.cjs`. Keep it out
+   of the shell environment, which takes priority over `.env`.
+3. Start with a test group that has an Android phone, an iPhone and WhatsApp Web. Check on each one
+   that the board and its button show, that a tap signs up the right person, that a full event
+   offers the waitlist, and that only the person offered a spot can answer it.
+4. Add one real group for a week before setting `*`.
+
+Every tap logs a `Button tapped:` line, which shows how much the buttons are used.
+
+### Rolling back
+
+1. **Buttons or messages do not show:** remove the group from `BUTTON_CHATS` and reload. Messages go
+   back to plain text, and buttons already in the chat keep working.
+2. **The button code misbehaves:** do step 1, then revert the change that added it. There is no
+   database migration to undo.
+3. **The session misbehaves after the Baileys 7.3.0 upgrade:** do steps 1 and 2 first, because
+   buttons need 7.3.0, then revert the upgrade. Keep the current `auth.db`: restore a backup only if
+   the session does not open, since its keys advance with use and an old copy can break decryption.

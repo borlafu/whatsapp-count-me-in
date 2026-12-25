@@ -1,5 +1,6 @@
 import { holdsSpot, type DatabaseManager, type WhatsAppEvent } from './Database.js';
 import type { EventService } from './EventService.js';
+import { offerButtons, signUpButtons, type Button } from './buttons.js';
 import { t, type Locale } from './i18n.js';
 import { formatCountdown, formatEventDate, formatGroups, formatPeriod } from './formatters.js';
 
@@ -12,7 +13,7 @@ export class Scheduler {
   constructor(
     private db: DatabaseManager,
     private eventService: EventService,
-    private sendMessage: (chatId: string, text: string, mentions?: string[]) => Promise<void>,
+    private sendMessage: (chatId: string, text: string, mentions?: string[], buttons?: Button[]) => Promise<void>,
     private getLocale: (chatId: string) => Locale,
     private nowFn: () => number = Date.now,
     /** 0 turns expiry off. */
@@ -41,7 +42,8 @@ export class Scheduler {
         ? t(locale, 'promotionExpiredNext', expiredNumber, item.eventTitle, nextNumber)
         : t(locale, 'promotionExpired', expiredNumber, item.eventTitle);
       const mentions = item.promoted ? [item.expired.userId, item.promoted.userId] : [item.expired.userId];
-      this.sendMessage(item.chatId, text, mentions).catch(console.error);
+      const buttons = item.promoted ? offerButtons(item.eventId, locale) : undefined;
+      this.sendMessage(item.chatId, text, mentions, buttons).catch(console.error);
     }
   }
 
@@ -59,7 +61,8 @@ export class Scheduler {
 
     const locale = result.locale ?? this.getLocale(concluded.chat_id);
     const dateStr = formatEventDate(next.event_at, next.timezone, locale);
-    this.sendMessage(concluded.chat_id, t(locale, 'eventAutoRepeated', next.title, next.slots, dateStr, formatPeriod(days, locale)))
+    const text = t(locale, 'eventAutoRepeated', next.title, next.slots, dateStr, formatPeriod(days, locale));
+    this.sendMessage(concluded.chat_id, text, undefined, signUpButtons(this.db, concluded.chat_id, locale))
       .catch(console.error);
   }
 
@@ -130,7 +133,8 @@ export class Scheduler {
       const joinedCount = participants.filter(p => holdsSpot(p.status)).length;
       const available = event.slots - joinedCount;
       const countdown = formatCountdown(msUntilEvent);
-      this.sendMessage(event.chat_id, t(locale, 'reminderMessage', event.title, available, event.slots, countdown))
+      const text = t(locale, 'reminderMessage', event.title, available, event.slots, countdown);
+      this.sendMessage(event.chat_id, text, undefined, signUpButtons(this.db, event.chat_id, locale))
         .catch(console.error);
     }
   }

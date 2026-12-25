@@ -1,11 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CommandHandler } from '../CommandHandler.js';
 import { EventService } from '../EventService.js';
 import { DatabaseManager } from '../Database.js';
 import { pinToday } from './clock.js';
 
 // Mocking the Baileys types and utilities
-vi.mock('@whiskeysockets/baileys', () => ({
+vi.mock('@whiskeysockets/baileys', async importOriginal => ({
+  ...(await importOriginal<typeof import('@whiskeysockets/baileys')>()),
   jidNormalizedUser: (jid: string) => jid.split(':')[0] || jid
 }));
 
@@ -935,6 +936,128 @@ describe('CommandHandler', () => {
         text: expect.stringContaining('Invalid number')
       }), expect.anything());
       expect(db.getParticipants(db.getActiveEvent(chatId)!.id).length).toBe(1);
+    });
+  });
+
+  describe('buttons', () => {
+    const nextId = 'next@s.whatsapp.net';
+    const createTap = (id: string, participant = userId): any => ({
+      key: { remoteJid: chatId, fromMe: false, participant },
+      message: { templateButtonReplyMessage: { selectedId: id, selectedDisplayText: 'tap' } },
+      pushName: 'Tapper',
+    });
+    const activeId = () => db.getActiveEvent(chatId)!.id;
+    const statusOf = (id: string) => db.getParticipant(activeId(), id)?.status;
+    const sentButtons = (): string[][] => mockSock.sendMessage.mock.calls
+      .map((c: any[]) => (c[1]?.replyButtons?.buttons ?? []).map((b: any) => b.id));
+
+    /** userId holds the only spot, nextId is offered it after userId leaves. */
+    const offerSpotToNext = () => {
+      service.createEvent(chatId, 'Padel', 1, adminId);
+      service.joinEvent(chatId, userId, 'Test User');
+      service.joinEvent(chatId, nextId, 'Next Up');
+      service.leaveEvent(chatId, userId);
+    };
+
+    beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    });
+
+    it('signs the tapper up under their own name, even with BUTTON_CHATS empty', async () => {
+      service.createEvent(chatId, 'Padel', 2, adminId);
+
+      await handler.handleCommand(createTap(`cmi:join:${activeId()}`), mockSock);
+
+      expect(db.getParticipant(activeId(), userId)).toMatchObject({ status: 'joined', user_name: 'Tapper' });
+      expect(repliedTexts().join()).toContain('1. Tapper');
+    });
+
+    it('puts the tapper on the waitlist when the event is full', async () => {
+      service.createEvent(chatId, 'Padel', 1, adminId);
+      service.joinEvent(chatId, nextId, 'Next Up');
+
+      await handler.handleCommand(createTap(`cmi:join:${activeId()}`), mockSock);
+
+      expect(statusOf(userId)).toBe('waitlisted');
+    });
+
+    it('does nothing but explain when the button belongs to an earlier event', async () => {
+      service.createEvent(chatId, 'Old', 2, adminId);
+      const oldId = activeId();
+      service.cancelEvent(chatId);
+      await handler.handleCommand(createTap(`cmi:join:${oldId}`), mockSock);
+      service.createEvent(chatId, 'New', 2, adminId);
+      await handler.handleCommand(createTap(`cmi:join:${oldId}`), mockSock);
+
+      expect(db.getParticipants(activeId())).toEqual([]);
+      expect(repliedTexts()).toEqual([expect.stringContaining('earlier event'), expect.stringContaining('earlier event')]);
+    });
+
+    it('lets only the offered person confirm or decline', async () => {
+      offerSpotToNext();
+      // A confirmed player tapping someone else's Decline must keep their spot.
+      service.resizeEvent(chatId, 2);
+      service.joinEvent(chatId, userId, 'Test User');
+      expect(statusOf(userId)).toBe('joined');
+
+      for (const action of ['confirm', 'decline']) {
+        await handler.handleCommand(createTap(`cmi:${action}:${activeId()}`), mockSock);
+        await handler.handleCommand(createTap(`cmi:${action}:${activeId()}`, 'stranger@s.whatsapp.net'), mockSock);
+      }
+
+      expect(statusOf(userId)).toBe('joined');
+      expect(statusOf(nextId)).toBe('pending_promotion');
+      expect(statusOf('stranger@s.whatsapp.net')).toBeUndefined();
+      expect(repliedTexts()).toHaveLength(4);
+      expect(repliedTexts().every(text => text.includes('someone else'))).toBe(true);
+    });
+
+    it('confirms the offered spot', async () => {
+      offerSpotToNext();
+      await handler.handleCommand(createTap(`cmi:confirm:${activeId()}`, nextId), mockSock);
+      expect(statusOf(nextId)).toBe('joined');
+    });
+
+    it('releases the offered spot on decline', async () => {
+      offerSpotToNext();
+      await handler.handleCommand(createTap(`cmi:decline:${activeId()}`, nextId), mockSock);
+      expect(statusOf(nextId)).toBeUndefined();
+    });
+
+    it('ignores ids that are not its own', async () => {
+      service.createEvent(chatId, 'Padel', 2, adminId);
+      for (const id of ['!cancel', `cmi:cancel:${activeId()}`, 'yes']) {
+        await handler.handleCommand(createTap(id, adminId), mockSock);
+      }
+      expect(mockSock.sendMessage).not.toHaveBeenCalled();
+      expect(db.getActiveEvent(chatId)).toBeDefined();
+    });
+
+    it('adds buttons to the announcement, the board and the offer in an enabled chat', async () => {
+      vi.stubEnv('BUTTON_CHATS', chatId);
+      mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
+
+      await handler.handleCommand(createMockMsg('!create "Padel" 1', false, adminId), mockSock);
+      const join = [`cmi:join:${activeId()}`];
+      expect(sentButtons()).toEqual([join]);
+
+      service.joinEvent(chatId, userId, 'Test User');
+      service.joinEvent(chatId, nextId, 'Next Up');
+      mockSock.sendMessage.mockClear();
+      await handler.handleCommand(createMockMsg('!leave'), mockSock);
+      expect(sentButtons()).toEqual([[`cmi:confirm:${activeId()}`, `cmi:decline:${activeId()}`], join]);
+    });
+
+    it('leaves refused commands without buttons', async () => {
+      vi.stubEnv('BUTTON_CHATS', chatId);
+      mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
+      service.createEvent(chatId, 'Padel', 1, adminId);
+
+      await handler.handleCommand(createMockMsg('!create "Other" 1', false, adminId), mockSock);
+
+      expect(sentButtons()).toEqual([[]]);
     });
   });
 
