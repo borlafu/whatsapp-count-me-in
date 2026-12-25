@@ -17,6 +17,7 @@ export interface StatusData {
 
 export interface ExpiredPromotion {
   chatId: string;
+  eventId: number;
   eventTitle: string;
   expired: { userId: string; userName: string };
   promoted?: { userId: string; userName: string };
@@ -30,6 +31,7 @@ export interface ServiceResult {
   showStatus?: boolean;
   groupsUpdated?: boolean;
   promotion?: {
+    eventId: number;
     userId: string;
     userName: string;
     eventTitle: string;
@@ -404,6 +406,7 @@ export class EventService {
       if (next) {
         this.db.updateParticipantStatus(event.id, next.user_id, 'pending_promotion');
         result.promotion = {
+          eventId: event.id,
           userId: next.user_id,
           userName: next.user_name,
           eventTitle: event.title
@@ -429,6 +432,7 @@ export class EventService {
       if (next) this.db.updateParticipantStatus(row.event_id, next.user_id, 'pending_promotion', new Date(nowMs));
       return {
         chatId: row.chat_id,
+        eventId: row.event_id,
         eventTitle: row.event_title,
         expired: { userId: row.user_id, userName: row.user_name },
         ...(next ? { promoted: { userId: next.user_id, userName: next.user_name } } : {}),

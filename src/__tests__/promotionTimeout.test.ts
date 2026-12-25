@@ -23,7 +23,7 @@ describe('waitlist promotion timeout', () => {
 
   let db: DatabaseManager;
   let service: EventService;
-  let sendMessage: ReturnType<typeof vi.fn<(chatId: string, text: string, mentions?: string[]) => Promise<void>>>;
+  let sendMessage: ReturnType<typeof vi.fn<ConstructorParameters<typeof Scheduler>[2]>>;
 
   beforeEach(() => {
     db = new DatabaseManager(':memory:');
@@ -67,7 +67,8 @@ describe('waitlist promotion timeout', () => {
     expect(statusOf(eventId, bob)).toBeUndefined(); // withdrawn rows are hidden
     expect(statusOf(eventId, carol)).toBe('pending_promotion');
     expect(sendMessage).toHaveBeenCalledTimes(1);
-    const [targetChat, text, mentions] = sendMessage.mock.calls[0]!;
+    const [targetChat, text, mentions, buttons] = sendMessage.mock.calls[0]!;
+    expect(buttons?.map(b => b.id)).toEqual([`cmi:confirm:${eventId}`, `cmi:decline:${eventId}`]);
     expect(targetChat).toBe(chatId);
     expect(text).toContain('@bob');
     expect(text).toContain('@carol');
@@ -97,6 +98,7 @@ describe('waitlist promotion timeout', () => {
     expect(statusOf(eventId, bob)).toBeUndefined(); // withdrawn rows are hidden
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage.mock.calls[0]![2]).toEqual([bob]);
+    expect(sendMessage.mock.calls[0]![3]).toBeUndefined();
     // The freed slot is open to a plain !join again.
     expect(service.joinEvent(chatId, carol, 'Carol').messageKey).toBe('joined');
   });

@@ -12,6 +12,7 @@ import pino from 'pino';
 import { DatabaseManager } from './Database.js';
 import { EventService } from './EventService.js';
 import { CommandHandler } from './CommandHandler.js';
+import { sendText } from './buttons.js';
 import { rememberMemberName } from './memberNames.js';
 import { Scheduler, DEFAULT_PROMOTION_TTL_MS } from './Scheduler.js';
 import { ConnectionManager } from './connection/ConnectionManager.js';
@@ -174,7 +175,7 @@ class WhatsAppBot {
     this.scheduler = new Scheduler(
       this.db,
       this.eventService,
-      async (chatId, text, mentions) => { await sock.sendMessage(chatId, mentions ? { text, mentions } : { text }); },
+      (chatId, text, mentions, buttons) => sendText(sock, chatId, { text, mentions, buttons }),
       chatId => this.db.getLocale(chatId),
       Date.now,
       readPromotionTimeoutMs(),

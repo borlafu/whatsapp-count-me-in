@@ -1,7 +1,8 @@
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
-import { jidNormalizedUser } from '@whiskeysockets/baileys';
+import { getInteractiveResponse, jidNormalizedUser } from '@whiskeysockets/baileys';
 import { holdsSpot, type DatabaseManager, type Participant } from './Database.js';
 import { renderMessage, t, type Locale, type MessageTemplates } from './i18n.js';
+import { offerButtons, parseButtonId, sendText, signUpButtons, type Button, type ButtonTap, type OutgoingText } from './buttons.js';
 import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
@@ -38,6 +39,10 @@ export class CommandHandler {
       senderId = jidNormalizedUser(senderId);
       this.rememberName(msg, senderId);
       const userName: string = msg.pushName || senderId.split('@')[0] || 'Unknown';
+
+      const tap = parseButtonId(getInteractiveResponse(msg)?.id);
+      if (tap) return await this.handleTap(msg, chatId, senderId, userName, tap, sock);
+
       const body = (msg.message?.conversation || msg.message?.extendedTextMessage?.text || '').trim();
       const contextInfo = msg.message?.extendedTextMessage?.contextInfo;
       const mentionedJids = (contextInfo?.mentionedJid ?? []).map(jidNormalizedUser);
@@ -144,6 +149,30 @@ export class CommandHandler {
     }
   }
 
+  /**
+   * Runs the command a button stands for. Handled in every chat, even one taken
+   * out of BUTTON_CHATS, so the buttons already in its history keep working.
+   */
+  private async handleTap(msg: WAMessage, chatId: string, userId: string, userName: string, tap: ButtonTap, sock: WASocket) {
+    console.log(`Button tapped: ${tap.action} on event ${tap.eventId}`);
+    const locale = this.db.getLocale(chatId);
+    if (this.db.getActiveEvent(chatId)?.id !== tap.eventId) {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'buttonStale'));
+    }
+
+    // Anyone in the group can tap an offer. Without this check, a confirmed
+    // player tapping someone else's "Decline" would give up their own spot.
+    const isOffer = tap.action !== 'join';
+    if (isOffer && this.db.getParticipant(tap.eventId, userId)?.status !== 'pending_promotion') {
+      return await this.safeReply(msg, chatId, sock, t(locale, 'buttonNotYours'));
+    }
+
+    if (tap.action === 'decline') {
+      return await this.replyToWithdrawal(msg, chatId, sock, locale, this.eventService.leaveEvent(chatId, userId));
+    }
+    await this.handleJoin(msg, chatId, userId, userName, sock, locale, false);
+  }
+
   private async isAdmin(chatId: string, userId: string, sock: WASocket): Promise<boolean> {
     if (!chatId.endsWith('@g.us')) return true;
     try {
@@ -205,7 +234,7 @@ export class CommandHandler {
     const result = this.eventService.createEvent(chatId, title, slots, userId, eventAt, timezone);
     // Render with the locale the service used, not the snapshot taken before
     // the admin lookup awaited, so the whole reply is in one language.
-    await this.replyResult(msg, chatId, sock, result, locale);
+    await this.replyWithSignUp(msg, chatId, sock, result, locale);
   }
 
   private async handleReschedule(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -232,7 +261,7 @@ export class CommandHandler {
       return await this.safeReply(msg, chatId, sock, t(locale, 'repeatUsage'));
     }
     const result = this.eventService.repeatEvent(chatId, userId, days);
-    await this.replyResult(msg, chatId, sock, result, locale);
+    await this.replyWithSignUp(msg, chatId, sock, result, locale);
   }
 
   private async handleAutoRepeat(msg: WAMessage, chatId: string, userId: string, args: string[], sock: WASocket, locale: Locale) {
@@ -416,7 +445,7 @@ export class CommandHandler {
 
     if (result.promotion) {
       const p = result.promotion;
-      await this.sendAside(chatId, sock, t(locale, 'slotOpened', p.userId.split('@')[0] ?? '', p.eventTitle), [p.userId]);
+      await this.sendAside(chatId, sock, t(locale, 'slotOpened', p.userId.split('@')[0] ?? '', p.eventTitle), [p.userId], offerButtons(p.eventId, locale));
     }
 
     if (result.showStatus) {
@@ -442,9 +471,9 @@ export class CommandHandler {
    * of the reply — losing the aside is bad, losing the !status that comes after
    * it is worse.
    */
-  private async sendAside(chatId: string, sock: WASocket, text: string, mentions: string[]) {
+  private async sendAside(chatId: string, sock: WASocket, text: string, mentions: string[], buttons?: Button[]) {
     try {
-      await sock.sendMessage(chatId, { text, mentions });
+      await sendText(sock, chatId, { text, mentions, buttons });
     } catch (err) {
       console.error('Failed to send follow-up message:', err);
     }
@@ -551,7 +580,7 @@ export class CommandHandler {
         text += `${i + 1}. ${displayName(p)}\n`;
       });
     }
-    await this.safeReply(msg, chatId, sock, text);
+    await this.safeReply(msg, chatId, sock, text, { buttons: signUpButtons(this.db, chatId, locale) });
   }
 
   async handleStats(msg: WAMessage, chatId: string, senderId: string, sock: WASocket, locale: Locale) {
@@ -623,15 +652,21 @@ export class CommandHandler {
   }
 
   /** Replies with a service result's message, in the language the service resolved for the chat. */
-  private async replyResult(msg: WAMessage, chatId: string, sock: WASocket, result: ServiceResult, locale: Locale, options: { mentions?: string[] } = {}) {
+  private async replyResult(msg: WAMessage, chatId: string, sock: WASocket, result: ServiceResult, locale: Locale, options: Omit<OutgoingText, 'text'> = {}) {
     await this.safeReply(msg, chatId, sock, renderMessage(result.locale ?? locale, result.messageKey, result.params), options);
   }
 
-  private async safeReply(msg: WAMessage, chatId: string, sock: WASocket, text: string, options: { mentions?: string[] } = {}) {
+  /** Replies to a command that opens an event, adding the sign-up button when it did. */
+  private async replyWithSignUp(msg: WAMessage, chatId: string, sock: WASocket, result: ServiceResult, locale: Locale) {
+    const buttons = result.success ? signUpButtons(this.db, chatId, result.locale ?? locale) : [];
+    await this.replyResult(msg, chatId, sock, result, locale, { buttons });
+  }
+
+  private async safeReply(msg: WAMessage, chatId: string, sock: WASocket, text: string, options: Omit<OutgoingText, 'text'> = {}) {
     try {
-      await sock.sendMessage(chatId, { text, mentions: options.mentions || [] }, { quoted: msg as WAMessage });
+      await sendText(sock, chatId, { text, ...options }, { quoted: msg });
     } catch (err: any) {
-      await sock.sendMessage(chatId, { text, mentions: options.mentions || [] });
+      await sendText(sock, chatId, { text, mentions: options.mentions });
     }
   }
 }
