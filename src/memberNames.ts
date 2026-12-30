@@ -57,6 +57,21 @@ export function resolveMemberName(
   return participant?.notify ?? learned ?? isolateName ?? fallback ?? 'Unknown';
 }
 
+/** A phone number or bare id, stored when a member had no known name. */
+const PLACEHOLDER_NAME = /^\+?[\d\s()-]+$/;
+
+/**
+ * How a sign-up is written in a list. A member stored without a name gets the
+ * one learned since, or else an @mention, which each reader's WhatsApp shows
+ * as that member's public name. A mention notifies them, so it is the last resort.
+ */
+export function listedName(userId: string, storedName: string, contactNames: Map<string, string>): { name: string; mention?: string } {
+  if (!PLACEHOLDER_NAME.test(storedName)) return { name: storedName };
+  const learned = contactNames.get(userId);
+  if (learned) return { name: learned };
+  return { name: `@${userId.split('@')[0]}`, mention: userId };
+}
+
 /**
  * Records a member's public name in memory and in the database, so it
  * survives restarts. Skips the write when the name is already known.

@@ -824,6 +824,27 @@ describe('CommandHandler', () => {
       expect(participants.find(p => p.user_id === jid2)?.user_name).toBe('Bob');
     });
 
+    it('lists a mentioned member with no known name as a mention, then by name once learned', async () => {
+      const memberJid = '34600111222@s.whatsapp.net';
+      mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }, { id: memberJid }] });
+      service.createEvent(chatId, 'Party', 5, adminId);
+
+      await handler.handleCommand(createMentionMsg('!invite @member', [memberJid]), mockSock);
+
+      const status = mockSock.sendMessage.mock.calls.map((c: any[]) => c[1]).find((c: any) => c.text?.includes('1. '));
+      expect(status.text).toContain('1. @34600111222');
+      expect(status.mentions).toEqual([memberJid]);
+
+      // Once the member writes, their public name is known and no ping is needed.
+      await handler.handleCommand(createMockMsg('hello', false, memberJid), mockSock);
+      mockSock.sendMessage.mockClear();
+      await handler.handleCommand(createMockMsg('!status'), mockSock);
+
+      const later = mockSock.sendMessage.mock.calls[0][1];
+      expect(later.text).toContain('1. Test User');
+      expect(later.mentions).toEqual([]);
+    });
+
     it('should allow non-admin to use @mention invite', async () => {
       const memberJid = 'member@s.whatsapp.net';
       mockSock.groupMetadata.mockResolvedValue({
