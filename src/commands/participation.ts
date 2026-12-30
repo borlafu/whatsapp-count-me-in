@@ -6,6 +6,7 @@ import { formatEventDate, formatCountdown, formatGroups } from '../formatters.js
 import type { ServiceResult } from '../EventService.js';
 import { isAdmin, replyResult, safeReply, sendAside, sendCheer } from './replies.js';
 import { resolveMentions, type Mention } from './mentions.js';
+import { listedName } from '../memberNames.js';
 import type { Deps } from './deps.js';
 
 export async function handleJoin(deps: Deps, msg: WAMessage, chatId: string, targetUserId: string, targetUserName: string, sock: WASocket, locale: Locale, forceWaitlist: boolean) {
@@ -145,8 +146,14 @@ export async function handleStatus(deps: Deps, msg: WAMessage, chatId: string, s
   }
 
   text += `\n${t(locale, 'statusParticipants')}\n`;
-  const displayName = (p: Participant) =>
-    p.invited_by ? t(locale, 'statusGuest', p.user_name, p.invited_by_name || 'Admin') : p.user_name;
+  const mentions: string[] = [];
+  const displayName = (p: Participant) => {
+    // Guests have no WhatsApp account to mention: their name is what was typed.
+    if (p.invited_by) return t(locale, 'statusGuest', p.user_name, p.invited_by_name || 'Admin');
+    const { name, mention } = listedName(p.user_id, p.user_name, deps.contactNames);
+    if (mention) mentions.push(mention);
+    return name;
+  };
   joined.forEach((p, i) => {
     text += `${i + 1}. ${displayName(p)} ${p.status === 'pending_promotion' ? t(locale, 'statusPendingTag') : ''}\n`;
   });
@@ -156,5 +163,5 @@ export async function handleStatus(deps: Deps, msg: WAMessage, chatId: string, s
       text += `${i + 1}. ${displayName(p)}\n`;
     });
   }
-  await safeReply(msg, chatId, sock, text, { buttons: eventButtons(deps.db, chatId, locale) });
+  await safeReply(msg, chatId, sock, text, { mentions, buttons: eventButtons(deps.db, chatId, locale) });
 }

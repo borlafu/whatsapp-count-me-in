@@ -66,7 +66,7 @@ Bot (an hour before kick-off):
 - **Waitlist**: when an event is full, everyone else is added to the waitlist.
 - **Automatic promotion**: when someone leaves, the first person on the waitlist is notified to confirm their spot. If they do not answer within 8 hours, the spot passes to the next person.
 - **Smart resize**: when an event is upsized with `!resize`, participants who were waitlisted only because the event was full (via `!join`) are promoted in FIFO order. People who chose `!waitlist` explicitly are not auto-promoted.
-- **Guests**: `!invite "Name"` signs up someone outside the group; `!invite @member` signs up members you mention, using their WhatsApp name.
+- **Guests**: `!invite "Name"` signs up someone outside the group; `!invite @member` signs up members you mention, using their WhatsApp name. If the bot has not learned a member's name yet, `!status` @mentions them, so WhatsApp shows the name (and notifies them) until it has.
 - **Indexed removal**: remove a participant or guest by the number shown in `!status`, by name (accents and case ignored) or by @mention.
 - **Admin-gated**: only group admins create and manage events. One active event per group at a time.
 
