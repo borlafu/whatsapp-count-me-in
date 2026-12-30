@@ -1,6 +1,6 @@
 import { holdsSpot, type DatabaseManager, type WhatsAppEvent } from './Database.js';
 import type { EventService } from './EventService.js';
-import { offerButtons, signUpButtons, type Button } from './buttons.js';
+import { offerButtons, eventButtons, type Button } from './buttons.js';
 import { t, type Locale } from './i18n.js';
 import { formatCountdown, formatEventDate, formatGroups, formatPeriod } from './formatters.js';
 
@@ -68,7 +68,7 @@ export class Scheduler {
     const locale = result.locale ?? this.getLocale(concluded.chat_id);
     const dateStr = formatEventDate(next.event_at, next.timezone, locale);
     const text = t(locale, 'eventAutoRepeated', next.title, next.slots, dateStr, formatPeriod(days, locale));
-    this.sendMessage(concluded.chat_id, text, undefined, signUpButtons(this.db, concluded.chat_id, locale))
+    this.sendMessage(concluded.chat_id, text, undefined, eventButtons(this.db, concluded.chat_id, locale))
       .catch(console.error);
   }
 
@@ -162,7 +162,7 @@ export class Scheduler {
       const available = event.slots - joinedCount;
       const countdown = formatCountdown(msUntilEvent);
       const text = t(locale, 'reminderMessage', event.title, available, event.slots, countdown);
-      this.sendMessage(event.chat_id, text, undefined, signUpButtons(this.db, event.chat_id, locale))
+      this.sendMessage(event.chat_id, text, undefined, eventButtons(this.db, event.chat_id, locale))
         .catch(console.error);
     }
   }

@@ -1,8 +1,8 @@
 import type { MiscMessageGenerationOptions, WASocket } from '@whiskeysockets/baileys';
-import { holdsSpot, type DatabaseManager } from './Database.js';
+import { holdsSpot, type DatabaseManager, type WhatsAppEvent } from './Database.js';
 import { t, type Locale } from './i18n.js';
 
-const ACTIONS = ['join', 'confirm', 'decline'] as const;
+const ACTIONS = ['join', 'confirm', 'decline', 'menu', 'leave'] as const;
 export type ButtonAction = (typeof ACTIONS)[number];
 
 export interface Button {
@@ -18,7 +18,7 @@ export interface ButtonTap {
 export interface OutgoingText {
   text: string;
   mentions?: string[] | undefined;
-  /** Shortcuts for what the text already says: some chats get the text alone. */
+  /** Shortcuts for what the text already says: the text goes alone if they cannot be sent. */
   buttons?: Button[] | undefined;
 }
 
@@ -36,13 +36,63 @@ export function parseButtonId(id: string | undefined): ButtonTap | undefined {
   return match ? { action: match[1] as ButtonAction, eventId: Number(match[2]) } : undefined;
 }
 
-/** The sign-up button for the chat's active event; empty when nobody can sign up. */
-export function signUpButtons(db: DatabaseManager, chatId: string, locale: Locale): Button[] {
+const hasFreeSpot = (db: DatabaseManager, event: WhatsAppEvent): boolean =>
+  db.getParticipants(event.id).filter(p => holdsSpot(p.status)).length < event.slots;
+
+const joinButton = (db: DatabaseManager, event: WhatsAppEvent, locale: Locale): Button =>
+  ({ id: buttonId('join', event.id), text: t(locale, hasFreeSpot(db, event) ? 'buttonJoin' : 'buttonJoinWaitlist') });
+
+/** BUTTON_CHATS lists the group ids that get the private menu, separated by commas; "*" means every group. */
+function isMenuEnabled(chatId: string): boolean {
+  const chats = (process.env['BUTTON_CHATS'] ?? '').split(',').map(chat => chat.trim());
+  return chats.includes('*') || chats.includes(chatId);
+}
+
+/**
+ * The buttons under the chat's active event: sign up, while anyone still can,
+ * and, where enabled, the private menu, which stays for those who need to withdraw.
+ */
+export function eventButtons(db: DatabaseManager, chatId: string, locale: Locale): Button[] {
   const event = db.getActiveEvent(chatId);
-  if (!event || event.groups_triggered) return [];
-  const taken = db.getParticipants(event.id).filter(p => holdsSpot(p.status)).length;
-  const label = taken < event.slots ? 'buttonJoin' : 'buttonJoinWaitlist';
-  return [{ id: buttonId('join', event.id), text: t(locale, label) }];
+  if (!event) return [];
+  const menu = { id: buttonId('menu', event.id), text: t(locale, 'buttonMenu') };
+  return [
+    ...(event.groups_triggered ? [] : [joinButton(db, event, locale)]),
+    ...(isMenuEnabled(chatId) ? [menu] : []),
+  ];
+}
+
+/** What one person can do about an event, for their private chat with the bot. */
+export function privateMenu(
+  db: DatabaseManager,
+  event: WhatsAppEvent,
+  userId: string,
+  locale: Locale,
+  groupName?: string,
+): { text: string; buttons: Button[] } {
+  const status = db.getParticipant(event.id, userId)?.status;
+  const leave = { id: buttonId('leave', event.id), text: t(locale, 'buttonLeave') };
+  // Same rule as !leave: after the teams are drawn a spot needs someone to take it.
+  const locked = !!event.groups_triggered && !db.getNextInWaitlist(event.id);
+
+  let lines: string[];
+  let buttons: Button[] = [];
+  if (status === 'pending_promotion') {
+    lines = [t(locale, 'menuPending', event.title)];
+    buttons = offerButtons(event.id, locale);
+  } else if (status) {
+    lines = [t(locale, status === 'joined' ? 'menuJoined' : 'menuWaitlisted', event.title)];
+    if (locked) lines.push(t(locale, 'leaveLockedNoWaitlist'));
+    else buttons = [leave];
+  } else {
+    lines = [t(locale, 'menuNotSignedUp', event.title)];
+    if (event.groups_triggered) lines.push(t(locale, 'registrationsClosed'));
+    else buttons = [joinButton(db, event, locale)];
+  }
+  // Menus from several groups share one private chat, and event titles repeat.
+  if (groupName) lines.unshift(t(locale, 'menuGroup', groupName));
+  lines.push('', t(locale, 'menuCommands'));
+  return { text: lines.join('\n'), buttons };
 }
 
 /** The answers to a freed spot, for the person it was offered to. */
@@ -53,20 +103,14 @@ export function offerButtons(eventId: number, locale: Locale): Button[] {
   ];
 }
 
-/** BUTTON_CHATS lists the group ids that get buttons, separated by commas; "*" means every group. */
-function areButtonsEnabled(chatId: string): boolean {
-  const chats = (process.env['BUTTON_CHATS'] ?? '').split(',').map(chat => chat.trim());
-  return chats.includes('*') || chats.includes(chatId);
-}
-
-/** Sends a text, with its buttons where they are enabled and as plain text everywhere else. */
+/** Sends a text with its buttons, or as plain text if it has none, is too long or they fail. */
 export async function sendText(
   sock: WASocket,
   chatId: string,
   { text, mentions = [], buttons = [] }: OutgoingText,
   options?: MiscMessageGenerationOptions,
 ): Promise<void> {
-  if (buttons.length > 0 && text.length <= MAX_BUTTON_BODY && areButtonsEnabled(chatId)) {
+  if (buttons.length > 0 && text.length <= MAX_BUTTON_BODY) {
     try {
       await sock.sendMessage(chatId, { replyButtons: { body: text, buttons }, mentions }, options);
       return;

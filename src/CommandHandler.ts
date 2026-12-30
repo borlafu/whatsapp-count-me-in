@@ -2,7 +2,7 @@ import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import { getInteractiveResponse, jidNormalizedUser } from '@whiskeysockets/baileys';
 import { holdsSpot, type DatabaseManager, type Participant } from './Database.js';
 import { renderMessage, t, type Locale, type MessageTemplates } from './i18n.js';
-import { offerButtons, parseButtonId, sendText, signUpButtons, type Button, type ButtonTap, type OutgoingText } from './buttons.js';
+import { offerButtons, parseButtonId, privateMenu, sendText, eventButtons, type Button, type ButtonTap, type OutgoingText } from './buttons.js';
 import { CommandParser } from './CommandParser.js';
 import { commandSpec } from './commandSpecs.js';
 import type { EventService, ServiceResult } from './EventService.js';
@@ -28,7 +28,10 @@ export class CommandHandler {
     try {
       if (!msg.key) return;
       const chatId = msg.key.remoteJid;
-      if (!chatId || !chatId.endsWith('@g.us')) return;
+      if (!chatId) return;
+      // Outside groups the bot only answers the buttons of its private menu.
+      if (!chatId.endsWith('@g.us')) return await this.handlePrivateTap(msg, chatId, sock);
+
 
       let senderId = msg.key.participant;
       if (msg.key.fromMe) {
@@ -150,8 +153,8 @@ export class CommandHandler {
   }
 
   /**
-   * Runs the command a button stands for. Handled in every chat, even one taken
-   * out of BUTTON_CHATS, so the buttons already in its history keep working.
+   * Runs the command a button stands for. The private menu opens even in a
+   * group taken out of BUTTON_CHATS, so the buttons already in its history keep working.
    */
   private async handleTap(msg: WAMessage, chatId: string, userId: string, userName: string, tap: ButtonTap, sock: WASocket) {
     console.log(`Button tapped: ${tap.action} on event ${tap.eventId}`);
@@ -159,6 +162,18 @@ export class CommandHandler {
     if (this.db.getActiveEvent(chatId)?.id !== tap.eventId) {
       return await this.safeReply(msg, chatId, sock, t(locale, 'buttonStale'));
     }
+
+    if (tap.action === 'menu') {
+      try {
+        const groupName = await this.groupName(chatId, sock);
+        return await this.sendMenu(userId, tap.eventId, userId, sock, groupName);
+      } catch (err) {
+        console.warn('Could not send the private menu:', err);
+        return await this.safeReply(msg, chatId, sock, t(locale, 'menuNotSent'));
+      }
+    }
+    // Leaving is only offered in private, where a stray tap costs two.
+    if (tap.action === 'leave') return;
 
     // Anyone in the group can tap an offer. Without this check, a confirmed
     // player tapping someone else's "Decline" would give up their own spot.
@@ -171,6 +186,70 @@ export class CommandHandler {
       return await this.replyToWithdrawal(msg, chatId, sock, locale, this.eventService.leaveEvent(chatId, userId));
     }
     await this.handleJoin(msg, chatId, userId, userName, sock, locale, false);
+  }
+
+  /**
+   * Runs a button tapped in the private menu. The event it names says which
+   * group it acts on, and the change is announced there like the typed command.
+   * The id comes from the sender's client, so only members of that group count,
+   * and only for what their menu offers right now.
+   */
+  private async handlePrivateTap(msg: WAMessage, privateChatId: string, sock: WASocket) {
+    const tap = parseButtonId(getInteractiveResponse(msg)?.id);
+    if (!tap || tap.action === 'menu') return;
+
+    // The bot's own account only taps in the chat with itself.
+    const botJids = collectBotJids(sock);
+    if (msg.key.fromMe && !botJids.includes(jidNormalizedUser(privateChatId))) return;
+    const senderIds = msg.key.fromMe
+      ? botJids
+      : [privateChatId, msg.key.remoteJidAlt].filter((id): id is string => !!id).map(jidNormalizedUser);
+
+    const event = this.db.getEvent(tap.eventId);
+    if (!event) return;
+    const groupId = event.chat_id;
+    const { participants, subject } = await sock.groupMetadata(groupId);
+    const member = senderIds.map(id => findParticipant(participants, id)).find(p => !!p);
+    if (!member) return;
+
+    // A private chat may know someone by another id than the group does.
+    const ids = [...new Set((await Promise.all(senderIds.map(id => collectMemberJids(id, member, sock)))).flat())];
+    const userId = ids.find(id => this.db.getParticipant(event.id, id)) ?? jidNormalizedUser(member.id);
+    console.log(`Private button tapped: ${tap.action} on event ${tap.eventId}`);
+    const locale = this.db.getLocale(groupId);
+
+    if (this.db.getActiveEvent(groupId)?.id !== event.id) {
+      const notice = t(locale, 'menuStale');
+      return await this.safeReply(msg, privateChatId, sock, subject ? `${t(locale, 'menuGroup', subject)}\n${notice}` : notice);
+    }
+
+    const offered = privateMenu(this.db, event, userId, locale).buttons.map(b => parseButtonId(b.id)!.action);
+    // A menu from before the person's situation changed just gets a fresh one.
+    if (offered.includes(tap.action)) {
+      if (tap.action === 'leave' || tap.action === 'decline') {
+        await this.replyToWithdrawal(msg, groupId, sock, locale, this.eventService.leaveEvent(groupId, userId));
+      } else {
+        const name = msg.pushName || resolveMemberName(ids, member, this.contactNames, undefined);
+        await this.handleJoin(msg, groupId, userId, name, sock, locale, false);
+      }
+    }
+    await this.sendMenu(privateChatId, event.id, userId, sock, subject);
+  }
+
+  /** The group's title, or nothing: a menu without it beats no menu. */
+  private async groupName(groupId: string, sock: WASocket): Promise<string | undefined> {
+    try {
+      return (await sock.groupMetadata(groupId))?.subject;
+    } catch (err) {
+      console.warn(`Could not read the name of ${groupId}:`, err);
+      return undefined;
+    }
+  }
+
+  private async sendMenu(privateChatId: string, eventId: number, userId: string, sock: WASocket, groupName?: string) {
+    const event = this.db.getEvent(eventId)!;
+    const menu = privateMenu(this.db, event, userId, this.db.getLocale(event.chat_id), groupName);
+    await sendText(sock, privateChatId, menu);
   }
 
   private async isAdmin(chatId: string, userId: string, sock: WASocket): Promise<boolean> {
@@ -586,7 +665,7 @@ export class CommandHandler {
         text += `${i + 1}. ${displayName(p)}\n`;
       });
     }
-    await this.safeReply(msg, chatId, sock, text, { buttons: signUpButtons(this.db, chatId, locale) });
+    await this.safeReply(msg, chatId, sock, text, { buttons: eventButtons(this.db, chatId, locale) });
   }
 
   async handleStats(msg: WAMessage, chatId: string, senderId: string, sock: WASocket, locale: Locale) {
@@ -664,13 +743,15 @@ export class CommandHandler {
 
   /** Replies to a command that opens an event, adding the sign-up button when it did. */
   private async replyWithSignUp(msg: WAMessage, chatId: string, sock: WASocket, result: ServiceResult, locale: Locale) {
-    const buttons = result.success ? signUpButtons(this.db, chatId, result.locale ?? locale) : [];
+    const buttons = result.success ? eventButtons(this.db, chatId, result.locale ?? locale) : [];
     await this.replyResult(msg, chatId, sock, result, locale, { buttons });
   }
 
   private async safeReply(msg: WAMessage, chatId: string, sock: WASocket, text: string, options: Omit<OutgoingText, 'text'> = {}) {
+    // A tap in private is answered in its group, where there is nothing to quote.
+    const quote = msg.key.remoteJid === chatId ? { quoted: msg } : undefined;
     try {
-      await sendText(sock, chatId, { text, ...options }, { quoted: msg });
+      await sendText(sock, chatId, { text, ...options }, quote);
     } catch (err: any) {
       await sendText(sock, chatId, { text, mentions: options.mentions });
     }

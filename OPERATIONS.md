@@ -79,11 +79,13 @@ stably for a while.
 
 ## Buttons
 
-`BUTTON_CHATS` turns on tap buttons per group. WhatsApp has no official support for buttons sent
-this way: it can stop showing them at any time, and an app that hides the buttons may hide the whole
-message, participant list included. Typed commands always work.
+Every group gets tap buttons to sign up and to answer a freed spot. WhatsApp has no official support
+for buttons sent this way: it can stop showing them at any time, and an app that hides the buttons
+may hide the whole message, participant list included. Typed commands always work.
 
-### Turning them on
+`BUTTON_CHATS` turns on the *My options* button, which opens a private menu, per group.
+
+### Turning on My options
 
 1. Create an event in the group, then list the latest group ids from the bot's folder:
 
@@ -93,19 +95,18 @@ message, participant list included. Typed commands always work.
 
 2. Set `BUTTON_CHATS` in the server's `.env` and run `pm2 reload ecosystem.config.cjs`. Keep it out
    of the shell environment, which takes priority over `.env`.
-3. Start with a test group that has an Android phone, an iPhone and WhatsApp Web. Check on each one
-   that the board and its button show, that a tap signs up the right person, that a full event
-   offers the waitlist, and that only the person offered a spot can answer it.
-4. Add one real group for a week before setting `*`.
+3. Check on an Android phone, an iPhone and WhatsApp Web that tapping *My options* sends a private
+   message with working buttons, and that leaving from there updates the group.
 
-Every tap logs a `Button tapped:` line, which shows how much the buttons are used.
+Every tap logs a `Button tapped:` or `Private button tapped:` line, which shows how much the buttons
+are used.
 
 ### Rolling back
 
-1. **Buttons or messages do not show:** remove the group from `BUTTON_CHATS` and reload. Messages go
-   back to plain text, and buttons already in the chat keep working.
-2. **The button code misbehaves:** do step 1, then revert the change that added it. There is no
-   database migration to undo.
-3. **The session misbehaves after the Baileys 7.3.0 upgrade:** do steps 1 and 2 first, because
+1. **My options misbehaves:** remove the group from `BUTTON_CHATS` and reload. The button stops
+   appearing, and those already in the chat keep working.
+2. **Buttons or messages do not show:** there is no setting for this. Revert the change that added
+   buttons to every group, or the button code itself. There is no database migration to undo.
+3. **The session misbehaves after the Baileys 7.3.0 upgrade:** do step 2 first, because
    buttons need 7.3.0, then revert the upgrade. Keep the current `auth.db`: restore a backup only if
    the session does not open, since its keys advance with use and an old copy can break decryption.
