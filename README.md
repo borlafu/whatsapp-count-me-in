@@ -135,7 +135,7 @@ Three forms work, so the `!` is not the only way in:
 
 The bot also adds buttons: sign up (or join the waitlist once
 full) on announcements, reminders and the `!status` board, and confirm or decline on a freed spot.
-Where `BUTTON_CHATS` enables it, *My options* sits next to sign-up and makes the bot message whoever taps it in private, with the buttons
+*My options* sits next to sign-up and makes the bot message whoever taps it in private, with the buttons
 that fit them: sign up, leave, or confirm and decline. What they do there is announced in the group.
 Only the person a spot was offered to can answer it, and a button from an earlier event does
 nothing. The group itself has no button to withdraw, so a stray tap never costs anyone their place.
@@ -185,7 +185,6 @@ fill in what you need; `pnpm start` and the PM2 setup both load `.env` automatic
 | --- | --- |
 | `WA_PHONE_NUMBER` | Your number in international format, digits only (e.g. `34600111222`). Enables 8-character pairing codes as an alternative to scanning a QR. |
 | `PROMOTION_TIMEOUT_HOURS` | Hours a freed spot waits for the person it was offered to before moving to the next on the waitlist. Default `8`; `0` keeps the spot until they answer. |
-| `BUTTON_CHATS` | Groups that get the *My options* button: group ids separated by commas, or `*` for all. Unset leaves it off. See [Buttons](OPERATIONS.md#buttons). |
 | `BACKUP_KEEP` | Daily backups kept of each database (`events.db` and the WhatsApp session). Default `7`; `0` turns backups off. |
 | `BACKUP_DIR` | Where backups are written. Default `backups/`. |
 | `HEARTBEAT_FILE` | Heartbeat file the Docker healthcheck reads. Default: a file in the system temp folder. |

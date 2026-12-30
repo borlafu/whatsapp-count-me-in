@@ -234,13 +234,19 @@ describe('Scheduler', () => {
         chatId,
         expect.stringContaining('Reminder'),
         undefined,
-        [{ id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" }],
+        [
+          { id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" },
+          { id: `cmi:menu:${db.getActiveEvent(chatId)!.id}`, text: "⚙️ My options" },
+        ],
       );
       expect(sendMessage).toHaveBeenCalledWith(
         chatId,
         expect.stringContaining('Reminder Event'),
         undefined,
-        [{ id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" }],
+        [
+          { id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" },
+          { id: `cmi:menu:${db.getActiveEvent(chatId)!.id}`, text: "⚙️ My options" },
+        ],
       );
     });
 
@@ -258,7 +264,10 @@ describe('Scheduler', () => {
         chatId,
         expect.stringContaining('Reminder'),
         undefined,
-        [{ id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" }],
+        [
+          { id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" },
+          { id: `cmi:menu:${db.getActiveEvent(chatId)!.id}`, text: "⚙️ My options" },
+        ],
       );
     });
 

@@ -1,12 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { generateWAMessageFromContent, generateWAMessageContent, getInteractiveResponse, type WAMessage, type WASocket } from '@whiskeysockets/baileys';
 import { MAX_BUTTON_BODY, offerButtons, parseButtonId, sendText, eventButtons } from '../buttons.js';
 import { DatabaseManager } from '../Database.js';
 
 const chatId = '12345@g.us';
 const admin = 'admin@s.whatsapp.net';
-
-afterEach(() => vi.unstubAllEnvs());
 
 describe('parseButtonId', () => {
   it('reads back the action and event of the buttons it builds', () => {
@@ -23,24 +21,7 @@ describe('parseButtonId', () => {
 
 describe('eventButtons', () => {
   let db: DatabaseManager;
-  beforeEach(() => {
-    db = new DatabaseManager(':memory:');
-    vi.stubEnv('BUTTON_CHATS', '*');
-  });
-
-  const actions = () => eventButtons(db, chatId, 'en').map(b => parseButtonId(b.id)?.action);
-
-  it.each(['', 'other@g.us', '  '])('offers no private menu when BUTTON_CHATS is "%s"', value => {
-    vi.stubEnv('BUTTON_CHATS', value);
-    db.createEvent(chatId, 'Padel', 1, true, admin);
-    expect(actions()).toEqual(['join']);
-  });
-
-  it('offers the private menu to the groups BUTTON_CHATS lists', () => {
-    vi.stubEnv('BUTTON_CHATS', `other@g.us, ${chatId}`);
-    db.createEvent(chatId, 'Padel', 1, true, admin);
-    expect(actions()).toEqual(['join', 'menu']);
-  });
+  beforeEach(() => { db = new DatabaseManager(':memory:'); });
 
   it('offers a sign-up while there are spots and the waitlist once full', () => {
     db.createEvent(chatId, 'Padel', 1, true, admin);
