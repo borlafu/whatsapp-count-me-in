@@ -969,11 +969,10 @@ describe('CommandHandler', () => {
 
     beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); });
     afterEach(() => {
-      vi.unstubAllEnvs();
       vi.restoreAllMocks();
     });
 
-    it('signs the tapper up under their own name, in any group, with BUTTON_CHATS empty', async () => {
+    it('signs the tapper up under their own name, in any group', async () => {
       service.createEvent(chatId, 'Padel', 2, adminId);
 
       await handler.handleCommand(createTap(`cmi:join:${activeId()}`), mockSock);
@@ -1043,8 +1042,7 @@ describe('CommandHandler', () => {
       expect(db.getActiveEvent(chatId)).toBeDefined();
     });
 
-    it('adds buttons to the announcement, the board and the offer in an enabled chat', async () => {
-      vi.stubEnv('BUTTON_CHATS', chatId);
+    it('adds buttons to the announcement, the board and the offer in the chat', async () => {
       mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
 
       await handler.handleCommand(createMockMsg('!create "Padel" 1', false, adminId), mockSock);
@@ -1059,7 +1057,6 @@ describe('CommandHandler', () => {
     });
 
     it('leaves refused commands without buttons', async () => {
-      vi.stubEnv('BUTTON_CHATS', chatId);
       mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
       service.createEvent(chatId, 'Padel', 1, adminId);
 
@@ -1085,7 +1082,6 @@ describe('CommandHandler', () => {
       };
 
       beforeEach(() => {
-        vi.stubEnv('BUTTON_CHATS', chatId);
         mockSock.sendMessage.mockReset();
         mockSock.groupMetadata.mockResolvedValue({ subject: 'Monday padel', participants: [{ id: userId }, { id: nextId }] });
         service.createEvent(chatId, 'Padel', 1, adminId);

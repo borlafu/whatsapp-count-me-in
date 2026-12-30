@@ -42,24 +42,15 @@ const hasFreeSpot = (db: DatabaseManager, event: WhatsAppEvent): boolean =>
 const joinButton = (db: DatabaseManager, event: WhatsAppEvent, locale: Locale): Button =>
   ({ id: buttonId('join', event.id), text: t(locale, hasFreeSpot(db, event) ? 'buttonJoin' : 'buttonJoinWaitlist') });
 
-/** BUTTON_CHATS lists the group ids that get the private menu, separated by commas; "*" means every group. */
-function isMenuEnabled(chatId: string): boolean {
-  const chats = (process.env['BUTTON_CHATS'] ?? '').split(',').map(chat => chat.trim());
-  return chats.includes('*') || chats.includes(chatId);
-}
-
 /**
  * The buttons under the chat's active event: sign up, while anyone still can,
- * and, where enabled, the private menu, which stays for those who need to withdraw.
+ * and the private menu, which stays for those who need to withdraw.
  */
 export function eventButtons(db: DatabaseManager, chatId: string, locale: Locale): Button[] {
   const event = db.getActiveEvent(chatId);
   if (!event) return [];
   const menu = { id: buttonId('menu', event.id), text: t(locale, 'buttonMenu') };
-  return [
-    ...(event.groups_triggered ? [] : [joinButton(db, event, locale)]),
-    ...(isMenuEnabled(chatId) ? [menu] : []),
-  ];
+  return event.groups_triggered ? [menu] : [joinButton(db, event, locale), menu];
 }
 
 /** What one person can do about an event, for their private chat with the bot. */

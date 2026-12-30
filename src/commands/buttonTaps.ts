@@ -9,8 +9,7 @@ import { handleJoin, replyToWithdrawal } from './participation.js';
 import type { Deps } from './deps.js';
 
 /**
- * Runs the command a button stands for. The private menu opens even in a
- * group taken out of BUTTON_CHATS, so the buttons already in its history keep working.
+ * Runs the command a button stands for.
  */
 export async function handleTap(deps: Deps, msg: WAMessage, chatId: string, userId: string, userName: string, tap: ButtonTap, sock: WASocket) {
   console.log(`Button tapped: ${tap.action} on event ${tap.eventId}`);

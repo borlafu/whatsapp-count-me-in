@@ -83,30 +83,15 @@ Every group gets tap buttons to sign up and to answer a freed spot. WhatsApp has
 for buttons sent this way: it can stop showing them at any time, and an app that hides the buttons
 may hide the whole message, participant list included. Typed commands always work.
 
-`BUTTON_CHATS` turns on the *My options* button, which opens a private menu, per group.
-
-### Turning on My options
-
-1. Create an event in the group, then list the latest group ids from the bot's folder:
-
-   ```bash
-   node -e "console.table(require('better-sqlite3')('events.db',{readonly:true}).prepare('SELECT chat_id,title FROM events ORDER BY id DESC LIMIT 10').all())"
-   ```
-
-2. Set `BUTTON_CHATS` in the server's `.env` and run `pm2 reload ecosystem.config.cjs`. Keep it out
-   of the shell environment, which takes priority over `.env`.
-3. Check on an Android phone, an iPhone and WhatsApp Web that tapping *My options* sends a private
-   message with working buttons, and that leaving from there updates the group.
+Next to sign-up, *My options* opens a private menu.
 
 Every tap logs a `Button tapped:` or `Private button tapped:` line, which shows how much the buttons
 are used.
 
 ### Rolling back
 
-1. **My options misbehaves:** remove the group from `BUTTON_CHATS` and reload. The button stops
-   appearing, and those already in the chat keep working.
-2. **Buttons or messages do not show:** there is no setting for this. Revert the change that added
-   buttons to every group, or the button code itself. There is no database migration to undo.
-3. **The session misbehaves after the Baileys 7.3.0 upgrade:** do step 2 first, because
+1. **Buttons or messages do not show, or the button code misbehaves:** there is no setting to turn
+   buttons off, so revert the change that added them. There is no database migration to undo.
+2. **The session misbehaves after the Baileys 7.3.0 upgrade:** do step 1 first, because
    buttons need 7.3.0, then revert the upgrade. Keep the current `auth.db`: restore a backup only if
    the session does not open, since its keys advance with use and an old copy can break decryption.
