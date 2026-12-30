@@ -78,18 +78,20 @@ export function privateMenu(
   let lines: string[];
   let buttons: Button[] = [];
   if (status === 'pending_promotion') {
-    lines = [t(locale, 'menuPending', event.title)];
+    lines = [t(locale, 'menuPending')];
     buttons = offerButtons(event.id, locale);
   } else if (status) {
-    lines = [t(locale, status === 'joined' ? 'menuJoined' : 'menuWaitlisted', event.title)];
+    lines = [t(locale, status === 'joined' ? 'menuJoined' : 'menuWaitlisted')];
     if (locked) lines.push(t(locale, 'leaveLockedNoWaitlist'));
     else buttons = [leave];
   } else {
-    lines = [t(locale, 'menuNotSignedUp', event.title)];
+    lines = [t(locale, 'menuNotSignedUp')];
     if (event.groups_triggered) lines.push(t(locale, 'registrationsClosed'));
     else buttons = [joinButton(db, event, locale)];
   }
-  // Menus from several groups share one private chat, and event titles repeat.
+  // Menus from several groups share one private chat, and event titles repeat,
+  // so each opens with the group and the event.
+  lines.unshift(`*${event.title}*`);
   if (groupName) lines.unshift(t(locale, 'menuGroup', groupName));
   lines.push('', t(locale, 'menuCommands'));
   return { text: lines.join('\n'), buttons };

@@ -1096,7 +1096,7 @@ describe('CommandHandler', () => {
 
         expect(sentTo(chatId)).toEqual([]);
         expect(lastMenu().actions).toEqual(['join']);
-        expect(lastMenu().text).toContain('Group: Monday padel');
+        expect(lastMenu().text.split('\n').slice(0, 3)).toEqual(['👥 Group: Monday padel', '*Padel*', '❌ You are not signed up.']);
       });
 
       it('still sends the menu when the group name cannot be read', async () => {
