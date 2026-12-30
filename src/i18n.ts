@@ -36,6 +36,8 @@ export interface MessageTemplates {
   menuPending: (title: string) => string;
   menuNotSignedUp: (title: string) => string;
   menuCommands: () => string;
+  menuGroup: (name: string) => string;
+  menuStale: () => string;
   menuNotSent: () => string;
 
   // Join
@@ -199,6 +201,8 @@ const messages: Record<Locale, MessageTemplates> = {
     menuWaitlisted: (title) => `You are on the waitlist for "${title}".`,
     menuPending: (title) => `A spot in "${title}" is waiting for your answer.`,
     menuNotSignedUp: (title) => `You are not signed up for "${title}".`,
+    menuGroup: (name) => `👥 Group: ${name}`,
+    menuStale: () => 'That button belongs to an earlier event. Use !status in the group to see the current one.',
     menuCommands: () => 'In the group you can also use !status, !leave and !help.',
     menuNotSent: () => "I couldn't message you in private. Use !join or !leave here.",
     joinUsage: () => 'Usage: !join — no arguments. To sign up someone else: !invite "Name" or !invite @member',
@@ -354,6 +358,8 @@ const messages: Record<Locale, MessageTemplates> = {
     menuWaitlisted: (title) => `Estás en la lista de espera de "${title}".`,
     menuPending: (title) => `Tienes una plaza de "${title}" pendiente de respuesta.`,
     menuNotSignedUp: (title) => `No estás apuntado a "${title}".`,
+    menuGroup: (name) => `👥 Grupo: ${name}`,
+    menuStale: () => 'Ese botón es de un evento anterior. Usa !estado en el grupo para ver el actual.',
     menuCommands: () => 'En el grupo también puedes usar !estado, !salir y !ayuda.',
     menuNotSent: () => 'No he podido escribirte por privado. Usa !unirse o !salir aquí.',
     joinUsage: () => 'Uso: !unirse — sin argumentos. Para apuntar a otra persona: !invitar "Nombre" o !invitar @miembro',

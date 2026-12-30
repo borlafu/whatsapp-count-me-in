@@ -1087,7 +1087,7 @@ describe('CommandHandler', () => {
       beforeEach(() => {
         vi.stubEnv('BUTTON_CHATS', chatId);
         mockSock.sendMessage.mockReset();
-        mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: userId }, { id: nextId }] });
+        mockSock.groupMetadata.mockResolvedValue({ subject: 'Monday padel', participants: [{ id: userId }, { id: nextId }] });
         service.createEvent(chatId, 'Padel', 1, adminId);
       });
 
@@ -1096,6 +1096,16 @@ describe('CommandHandler', () => {
 
         expect(sentTo(chatId)).toEqual([]);
         expect(lastMenu().actions).toEqual(['join']);
+        expect(lastMenu().text).toContain('Group: Monday padel');
+      });
+
+      it('still sends the menu when the group name cannot be read', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        mockSock.groupMetadata.mockRejectedValueOnce(new Error('timeout'));
+
+        await handler.handleCommand(createTap(`cmi:menu:${activeId()}`), mockSock);
+
+        expect(lastMenu().text).not.toContain('Group:');
       });
 
       it('says so in the group when the private message cannot be sent', async () => {
@@ -1160,6 +1170,8 @@ describe('CommandHandler', () => {
 
         expect(sentTo(chatId)).toEqual([]);
         expect(sentTo(userId)).toEqual([expect.objectContaining({ text: expect.stringContaining('earlier event') })]);
+        expect(sentTo(userId)[0].text).toContain('Group: Monday padel');
+        expect(sentTo(userId)[0].text).toContain('!status in the group');
       });
 
       it('offers no way out after the teams are drawn with nobody waiting', async () => {

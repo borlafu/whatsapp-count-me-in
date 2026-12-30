@@ -165,7 +165,8 @@ export class CommandHandler {
 
     if (tap.action === 'menu') {
       try {
-        return await this.sendMenu(userId, tap.eventId, userId, sock);
+        const groupName = await this.groupName(chatId, sock);
+        return await this.sendMenu(userId, tap.eventId, userId, sock, groupName);
       } catch (err) {
         console.warn('Could not send the private menu:', err);
         return await this.safeReply(msg, chatId, sock, t(locale, 'menuNotSent'));
@@ -207,7 +208,7 @@ export class CommandHandler {
     const event = this.db.getEvent(tap.eventId);
     if (!event) return;
     const groupId = event.chat_id;
-    const { participants } = await sock.groupMetadata(groupId);
+    const { participants, subject } = await sock.groupMetadata(groupId);
     const member = senderIds.map(id => findParticipant(participants, id)).find(p => !!p);
     if (!member) return;
 
@@ -218,7 +219,8 @@ export class CommandHandler {
     const locale = this.db.getLocale(groupId);
 
     if (this.db.getActiveEvent(groupId)?.id !== event.id) {
-      return await this.safeReply(msg, privateChatId, sock, t(locale, 'buttonStale'));
+      const notice = t(locale, 'menuStale');
+      return await this.safeReply(msg, privateChatId, sock, subject ? `${t(locale, 'menuGroup', subject)}\n${notice}` : notice);
     }
 
     const offered = privateMenu(this.db, event, userId, locale).buttons.map(b => parseButtonId(b.id)!.action);
@@ -231,12 +233,22 @@ export class CommandHandler {
         await this.handleJoin(msg, groupId, userId, name, sock, locale, false);
       }
     }
-    await this.sendMenu(privateChatId, event.id, userId, sock);
+    await this.sendMenu(privateChatId, event.id, userId, sock, subject);
   }
 
-  private async sendMenu(privateChatId: string, eventId: number, userId: string, sock: WASocket) {
+  /** The group's title, or nothing: a menu without it beats no menu. */
+  private async groupName(groupId: string, sock: WASocket): Promise<string | undefined> {
+    try {
+      return (await sock.groupMetadata(groupId))?.subject;
+    } catch (err) {
+      console.warn(`Could not read the name of ${groupId}:`, err);
+      return undefined;
+    }
+  }
+
+  private async sendMenu(privateChatId: string, eventId: number, userId: string, sock: WASocket, groupName?: string) {
     const event = this.db.getEvent(eventId)!;
-    const menu = privateMenu(this.db, event, userId, this.db.getLocale(event.chat_id));
+    const menu = privateMenu(this.db, event, userId, this.db.getLocale(event.chat_id), groupName);
     await sendText(sock, privateChatId, menu);
   }
 

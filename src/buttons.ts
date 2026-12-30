@@ -63,7 +63,13 @@ export function eventButtons(db: DatabaseManager, chatId: string, locale: Locale
 }
 
 /** What one person can do about an event, for their private chat with the bot. */
-export function privateMenu(db: DatabaseManager, event: WhatsAppEvent, userId: string, locale: Locale): { text: string; buttons: Button[] } {
+export function privateMenu(
+  db: DatabaseManager,
+  event: WhatsAppEvent,
+  userId: string,
+  locale: Locale,
+  groupName?: string,
+): { text: string; buttons: Button[] } {
   const status = db.getParticipant(event.id, userId)?.status;
   const leave = { id: buttonId('leave', event.id), text: t(locale, 'buttonLeave') };
   // Same rule as !leave: after the teams are drawn a spot needs someone to take it.
@@ -83,6 +89,8 @@ export function privateMenu(db: DatabaseManager, event: WhatsAppEvent, userId: s
     if (event.groups_triggered) lines.push(t(locale, 'registrationsClosed'));
     else buttons = [joinButton(db, event, locale)];
   }
+  // Menus from several groups share one private chat, and event titles repeat.
+  if (groupName) lines.unshift(t(locale, 'menuGroup', groupName));
   lines.push('', t(locale, 'menuCommands'));
   return { text: lines.join('\n'), buttons };
 }
