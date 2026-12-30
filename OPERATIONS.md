@@ -63,6 +63,53 @@ The bot writes a daily copy of `events.db` and `auth.db` to `backups/` (see `BAC
 `.auth_info_baileys/auth.db` (delete any `-wal` and `-shm` files next to it first), and start the
 bot. Take your own copy before upgrades that touch the session, as above.
 
+### Off-server copy
+
+A cron job can send the newest `events.db` backup to the Telegram alerts chat every day, encrypted
+with [age](https://github.com/FiloSottile/age). The WhatsApp session is not sent: after losing the
+machine, link the device again.
+
+1. On your own computer, install age (`brew install age`) and create a key pair:
+
+   ```bash
+   age-keygen -o count-me-in-backup.key
+   ```
+
+   Keep the file in a password manager too. **Without it the copies cannot be read.** It must never
+   be copied to the server.
+2. On the server, install age (`sudo apt install age`, or your distribution's package) and add the
+   public key printed by `age-keygen` to `.env`:
+
+   ```bash
+   BACKUP_AGE_RECIPIENT=age1...
+   ```
+
+3. Run it once from the bot's folder and check that the file reaches Telegram:
+
+   ```bash
+   node --env-file-if-exists=.env dist/offsite.js
+   ```
+
+4. Schedule it with `crontab -e`, adjusting the folder if needed. It loads nvm first, so it follows
+   the Node version in `.nvmrc`:
+
+   ```cron
+   0 4 * * * cd $HOME/whatsapp-count-me-in && . $HOME/.nvm/nvm.sh && nvm use >/dev/null && node --env-file-if-exists=.env dist/offsite.js >> logs/offsite-backup.log 2>&1
+   ```
+
+A failed run sends an alert to the same chat. A machine that is down sends nothing, so a day without
+a file is also a warning. Files stay in the chat until you delete them.
+
+**Restoring:** download the newest `.age` file from Telegram, then check it on your computer:
+
+```bash
+age -d -i count-me-in-backup.key -o events.db events-<timestamp>.db.age
+sqlite3 events.db "PRAGMA integrity_check"
+```
+
+It should answer `ok`. Copy `events.db` to the server and restore it as described above. Try this
+once right after setting it up.
+
 ### Auth storage (`auth.db`)
 
 The session lives in `.auth_info_baileys/auth.db` (SQLite, WAL mode). The bot no longer reads the
