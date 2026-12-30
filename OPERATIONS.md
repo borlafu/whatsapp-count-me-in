@@ -95,7 +95,8 @@ message, participant list included. Typed commands always work.
    of the shell environment, which takes priority over `.env`.
 3. Start with a test group that has an Android phone, an iPhone and WhatsApp Web. Check on each one
    that the board and its button show, that a tap signs up the right person, that a full event
-   offers the waitlist, and that only the person offered a spot can answer it.
+   offers the waitlist, and that only the person offered a spot can answer it. Check too that *My options* sends a private
+   message with working buttons, and that leaving from there updates the group.
 4. Add one real group for a week before setting `*`.
 
 Every tap logs a `Button tapped:` line, which shows how much the buttons are used.

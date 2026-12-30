@@ -135,8 +135,10 @@ Three forms work, so the `!` is not the only way in:
 
 Where `BUTTON_CHATS` enables them, the bot also adds buttons: sign up (or join the waitlist once
 full) on announcements, reminders and the `!status` board, and confirm or decline on a freed spot.
+Next to sign-up, *My options* makes the bot message whoever taps it in private, with the buttons
+that fit them: sign up, leave, or confirm and decline. What they do there is announced in the group.
 Only the person a spot was offered to can answer it, and a button from an earlier event does
-nothing. Withdrawing has no button, so a stray tap never costs anyone their place.
+nothing. The group itself has no button to withdraw, so a stray tap never costs anyone their place.
 
 A command never runs with arguments it does not understand. `!leave Juanlu` removes Juanlu;
 `!join Juanlu` warns and shows the usage instead of signing up the sender. A mistyped command close

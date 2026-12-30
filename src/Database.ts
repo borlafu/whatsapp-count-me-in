@@ -274,6 +274,10 @@ export class DatabaseManager {
     return info.lastInsertRowid;
   }
 
+  getEvent(eventId: number): WhatsAppEvent | undefined {
+    return this.db.prepare(`SELECT * FROM events WHERE id = ?`).get(eventId) as WhatsAppEvent | undefined;
+  }
+
   getActiveEvent(chatId: string): WhatsAppEvent | undefined {
     return this.db.prepare(`SELECT * FROM events WHERE chat_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1`).get(chatId) as WhatsAppEvent | undefined;
   }

@@ -27,6 +27,16 @@ export interface MessageTemplates {
   buttonDecline: () => string;
   buttonStale: () => string;
   buttonNotYours: () => string;
+  buttonMenu: () => string;
+  buttonLeave: () => string;
+
+  // Private menu
+  menuJoined: (title: string) => string;
+  menuWaitlisted: (title: string) => string;
+  menuPending: (title: string) => string;
+  menuNotSignedUp: (title: string) => string;
+  menuCommands: () => string;
+  menuNotSent: () => string;
 
   // Join
   joinUsage: () => string;
@@ -183,6 +193,14 @@ const messages: Record<Locale, MessageTemplates> = {
     buttonDecline: () => '❌ Decline',
     buttonStale: () => 'That button belongs to an earlier event. Use !status to see the current one.',
     buttonNotYours: () => 'That spot was offered to someone else. Use !join to sign up or !leave to withdraw.',
+    buttonMenu: () => '⚙️ My options',
+    buttonLeave: () => '🚪 Leave',
+    menuJoined: (title) => `You are signed up for "${title}".`,
+    menuWaitlisted: (title) => `You are on the waitlist for "${title}".`,
+    menuPending: (title) => `A spot in "${title}" is waiting for your answer.`,
+    menuNotSignedUp: (title) => `You are not signed up for "${title}".`,
+    menuCommands: () => 'In the group you can also use !status, !leave and !help.',
+    menuNotSent: () => "I couldn't message you in private. Use !join or !leave here.",
     joinUsage: () => 'Usage: !join — no arguments. To sign up someone else: !invite "Name" or !invite @member',
     waitlistUsage: () => 'Usage: !waitlist — no arguments.',
     noActiveEvent: () => 'No active event in this group.',
@@ -330,6 +348,14 @@ const messages: Record<Locale, MessageTemplates> = {
     buttonDecline: () => '❌ Rechazar',
     buttonStale: () => 'Ese botón es de un evento anterior. Usa !estado para ver el actual.',
     buttonNotYours: () => 'Esa plaza se ha ofrecido a otra persona. Usa !unirse para apuntarte o !salir para borrarte.',
+    buttonMenu: () => '⚙️ Mis opciones',
+    buttonLeave: () => '🚪 Salir',
+    menuJoined: (title) => `Estás apuntado a "${title}".`,
+    menuWaitlisted: (title) => `Estás en la lista de espera de "${title}".`,
+    menuPending: (title) => `Tienes una plaza de "${title}" pendiente de respuesta.`,
+    menuNotSignedUp: (title) => `No estás apuntado a "${title}".`,
+    menuCommands: () => 'En el grupo también puedes usar !estado, !salir y !ayuda.',
+    menuNotSent: () => 'No he podido escribirte por privado. Usa !unirse o !salir aquí.',
     joinUsage: () => 'Uso: !unirse — sin argumentos. Para apuntar a otra persona: !invitar "Nombre" o !invitar @miembro',
     waitlistUsage: () => 'Uso: !espera — sin argumentos.',
     noActiveEvent: () => 'No hay ningún evento activo en este grupo.',

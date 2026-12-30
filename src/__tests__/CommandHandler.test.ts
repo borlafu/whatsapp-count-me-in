@@ -1040,7 +1040,7 @@ describe('CommandHandler', () => {
       mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: adminId, admin: 'admin' }] });
 
       await handler.handleCommand(createMockMsg('!create "Padel" 1', false, adminId), mockSock);
-      const join = [`cmi:join:${activeId()}`];
+      const join = [`cmi:join:${activeId()}`, `cmi:menu:${activeId()}`];
       expect(sentButtons()).toEqual([join]);
 
       service.joinEvent(chatId, userId, 'Test User');
@@ -1058,6 +1058,126 @@ describe('CommandHandler', () => {
       await handler.handleCommand(createMockMsg('!create "Other" 1', false, adminId), mockSock);
 
       expect(sentButtons()).toEqual([[]]);
+    });
+
+    describe('private menu', () => {
+      const lid = '111@lid';
+      const createPrivateTap = (action: string, eventId = activeId(), from = userId, alt?: string): any => ({
+        key: { remoteJid: from, fromMe: false, remoteJidAlt: alt },
+        message: { templateButtonReplyMessage: { selectedId: `cmi:${action}:${eventId}`, selectedDisplayText: 'tap' } },
+        pushName: 'Tapper',
+      });
+      const sentTo = (jid: string) => mockSock.sendMessage.mock.calls.filter((c: any[]) => c[0] === jid).map((c: any[]) => c[1]);
+      const lastMenu = (jid = userId) => {
+        const sent = sentTo(jid).at(-1);
+        return {
+          text: sent.replyButtons.body,
+          actions: sent.replyButtons.buttons.map((b: any) => b.id.split(':')[1]),
+        };
+      };
+
+      beforeEach(() => {
+        vi.stubEnv('BUTTON_CHATS', chatId);
+        mockSock.sendMessage.mockReset();
+        mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: userId }, { id: nextId }] });
+        service.createEvent(chatId, 'Padel', 1, adminId);
+      });
+
+      it('answers a tap in the group with a private message only', async () => {
+        await handler.handleCommand(createTap(`cmi:menu:${activeId()}`), mockSock);
+
+        expect(sentTo(chatId)).toEqual([]);
+        expect(lastMenu().actions).toEqual(['join']);
+      });
+
+      it('says so in the group when the private message cannot be sent', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        mockSock.sendMessage.mockImplementation(async (jid: string) => { if (jid === userId) throw new Error('no session'); });
+
+        await handler.handleCommand(createTap(`cmi:menu:${activeId()}`), mockSock);
+
+        expect(sentTo(chatId)).toHaveLength(1);
+      });
+
+      it('leaves from private, updates the group and sends a fresh menu', async () => {
+        service.joinEvent(chatId, userId, 'Test User');
+        service.joinEvent(chatId, nextId, 'Next Up');
+
+        await handler.handleCommand(createPrivateTap('leave'), mockSock);
+
+        expect(statusOf(userId)).toBeUndefined();
+        expect(statusOf(nextId)).toBe('pending_promotion');
+        expect(sentTo(chatId)).toHaveLength(2);
+        expect(mockSock.sendMessage.mock.calls.filter((c: any[]) => c[0] === chatId).map((c: any[]) => c[2])).toEqual([undefined, undefined]);
+        expect(lastMenu().actions).toEqual(['join']);
+      });
+
+      it('finds the sign-up when the private chat uses another id than the group', async () => {
+        mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: lid, phoneNumber: userId }] });
+        service.joinEvent(chatId, lid, 'Test User');
+
+        await handler.handleCommand(createPrivateTap('leave'), mockSock);
+
+        expect(statusOf(lid)).toBeUndefined();
+      });
+
+      it('signs up from private under the id the group uses', async () => {
+        mockSock.groupMetadata.mockResolvedValue({ participants: [{ id: lid, phoneNumber: userId }] });
+
+        await handler.handleCommand(createPrivateTap('join'), mockSock);
+
+        expect(statusOf(lid)).toBe('joined');
+        expect(lastMenu().actions).toEqual(['leave']);
+      });
+
+      it('ignores people who are not in the group', async () => {
+        await handler.handleCommand(createPrivateTap('join', activeId(), 'stranger@s.whatsapp.net'), mockSock);
+
+        expect(db.getParticipants(activeId())).toEqual([]);
+        expect(mockSock.sendMessage).not.toHaveBeenCalled();
+      });
+
+      it('answers an out-of-date button with a fresh menu and nothing in the group', async () => {
+        await handler.handleCommand(createPrivateTap('leave'), mockSock);
+
+        expect(sentTo(chatId)).toEqual([]);
+        expect(lastMenu().actions).toEqual(['join']);
+      });
+
+      it('refuses a button from an earlier event', async () => {
+        const oldId = activeId();
+        service.cancelEvent(chatId);
+
+        await handler.handleCommand(createPrivateTap('join', oldId), mockSock);
+
+        expect(sentTo(chatId)).toEqual([]);
+        expect(sentTo(userId)).toEqual([expect.objectContaining({ text: expect.stringContaining('earlier event') })]);
+      });
+
+      it('offers no way out after the teams are drawn with nobody waiting', async () => {
+        service.joinEvent(chatId, userId, 'Test User');
+        db.setGroupsTriggered(activeId());
+
+        await handler.handleCommand(createTap(`cmi:menu:${activeId()}`), mockSock);
+
+        const sent = sentTo(userId).at(-1);
+        expect(sent.replyButtons).toBeUndefined();
+        expect(sent.text).toContain("can't leave");
+      });
+
+      it('does not let a button in the group withdraw anyone', async () => {
+        service.joinEvent(chatId, userId, 'Test User');
+
+        await handler.handleCommand(createTap(`cmi:leave:${activeId()}`), mockSock);
+
+        expect(statusOf(userId)).toBe('joined');
+      });
+
+      it('ignores typed commands in private', async () => {
+        await handler.handleCommand({ key: { remoteJid: userId }, message: { conversation: '!join' } } as any, mockSock);
+
+        expect(mockSock.sendMessage).not.toHaveBeenCalled();
+      });
     });
   });
 

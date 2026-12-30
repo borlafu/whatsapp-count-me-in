@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { generateWAMessageFromContent, generateWAMessageContent, getInteractiveResponse, type WAMessage, type WASocket } from '@whiskeysockets/baileys';
-import { MAX_BUTTON_BODY, offerButtons, parseButtonId, sendText, signUpButtons } from '../buttons.js';
+import { MAX_BUTTON_BODY, offerButtons, parseButtonId, sendText, eventButtons } from '../buttons.js';
 import { DatabaseManager } from '../Database.js';
 
 const chatId = '12345@g.us';
@@ -21,24 +21,30 @@ describe('parseButtonId', () => {
   );
 });
 
-describe('signUpButtons', () => {
+describe('eventButtons', () => {
   let db: DatabaseManager;
   beforeEach(() => { db = new DatabaseManager(':memory:'); });
 
   it('offers a sign-up while there are spots and the waitlist once full', () => {
     db.createEvent(chatId, 'Padel', 1, true, admin);
     const event = db.getActiveEvent(chatId)!;
-    expect(signUpButtons(db, chatId, 'es')).toEqual([{ id: `cmi:join:${event.id}`, text: '✅ Me apunto' }]);
+    expect(eventButtons(db, chatId, 'es')).toEqual([
+      { id: `cmi:join:${event.id}`, text: '✅ Me apunto' },
+      { id: `cmi:menu:${event.id}`, text: '⚙️ Mis opciones' },
+    ]);
 
     db.addParticipant(event.id, 'a@s.whatsapp.net', 'Ana', 'joined');
-    expect(signUpButtons(db, chatId, 'es')).toEqual([{ id: `cmi:join:${event.id}`, text: '⏳ Lista de espera' }]);
+    expect(eventButtons(db, chatId, 'es')).toMatchObject([
+      { id: `cmi:join:${event.id}`, text: '⏳ Lista de espera' },
+      { id: `cmi:menu:${event.id}` },
+    ]);
   });
 
-  it('offers nothing without an active event or once sign-ups are closed', () => {
-    expect(signUpButtons(db, chatId, 'en')).toEqual([]);
+  it('keeps only the menu once sign-ups are closed, and nothing without an event', () => {
+    expect(eventButtons(db, chatId, 'en')).toEqual([]);
     db.createEvent(chatId, 'Padel', 1, true, admin);
     db.setGroupsTriggered(db.getActiveEvent(chatId)!.id);
-    expect(signUpButtons(db, chatId, 'en')).toEqual([]);
+    expect(eventButtons(db, chatId, 'en').map(b => parseButtonId(b.id)?.action)).toEqual(['menu']);
   });
 });
 
