@@ -153,8 +153,8 @@ export class CommandHandler {
   }
 
   /**
-   * Runs the command a button stands for. Handled in every chat, even one taken
-   * out of BUTTON_CHATS, so the buttons already in its history keep working.
+   * Runs the command a button stands for. The private menu opens even in a
+   * group taken out of BUTTON_CHATS, so the buttons already in its history keep working.
    */
   private async handleTap(msg: WAMessage, chatId: string, userId: string, userName: string, tap: ButtonTap, sock: WASocket) {
     console.log(`Button tapped: ${tap.action} on event ${tap.eventId}`);
@@ -237,7 +237,7 @@ export class CommandHandler {
   private async sendMenu(privateChatId: string, eventId: number, userId: string, sock: WASocket) {
     const event = this.db.getEvent(eventId)!;
     const menu = privateMenu(this.db, event, userId, this.db.getLocale(event.chat_id));
-    await sendText(sock, privateChatId, menu, undefined, event.chat_id);
+    await sendText(sock, privateChatId, menu);
   }
 
   private async isAdmin(chatId: string, userId: string, sock: WASocket): Promise<boolean> {

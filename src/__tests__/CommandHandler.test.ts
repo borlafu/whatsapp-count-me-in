@@ -10,6 +10,14 @@ vi.mock('@whiskeysockets/baileys', async importOriginal => ({
   jidNormalizedUser: (jid: string) => jid.split(':')[0] || jid
 }));
 
+/**
+ * Stands in for sendMessage, copying the body of a message with buttons to
+ * `text`, so a reply reads the same whether or not it carries any.
+ */
+const send = async (_jid: string, content: any, _options?: unknown): Promise<any> => {
+  if (content.replyButtons) content.text = content.replyButtons.body;
+};
+
 describe('CommandHandler', () => {
   let db: DatabaseManager;
   let service: EventService;
@@ -22,7 +30,7 @@ describe('CommandHandler', () => {
   const mockSock: any = {
     user: { id: adminId },
     groupMetadata: vi.fn(),
-    sendMessage: vi.fn()
+    sendMessage: vi.fn(send)
   };
 
   const createMockMsg = (text: string, fromMe = false, participant = userId): any => ({
@@ -965,7 +973,7 @@ describe('CommandHandler', () => {
       vi.restoreAllMocks();
     });
 
-    it('signs the tapper up under their own name, even with BUTTON_CHATS empty', async () => {
+    it('signs the tapper up under their own name, in any group, with BUTTON_CHATS empty', async () => {
       service.createEvent(chatId, 'Padel', 2, adminId);
 
       await handler.handleCommand(createTap(`cmi:join:${activeId()}`), mockSock);
@@ -1190,9 +1198,9 @@ describe('CommandHandler', () => {
       // The withdrawal is already committed by the time this message goes out,
       // so a send failure must not take the rest of the reply down with it.
       mockSock.sendMessage.mockImplementation((_chatId: string, content: any, options?: any) => {
-        if (content.text?.includes('A slot opened up')) throw new Error('network down');
+        if ((content.replyButtons?.body ?? content.text)?.includes('A slot opened up')) throw new Error('network down');
         if (!options) throw new Error('network down'); // the un-quoted retry path
-        return Promise.resolve();
+        return send(_chatId, content);
       });
 
       await handler.handleCommand(createMockMsg('!leave'), mockSock);
@@ -2141,7 +2149,7 @@ describe('CommandHandler participation cheers', () => {
   const mockSock: any = {
     user: { id: adminId },
     groupMetadata: vi.fn(),
-    sendMessage: vi.fn()
+    sendMessage: vi.fn(send)
   };
 
   const createMockMsg = (text: string): any => ({
@@ -2268,7 +2276,7 @@ describe('CommandHandler date locale', () => {
   const mockSock: any = {
     user: { id: adminId },
     groupMetadata: vi.fn(),
-    sendMessage: vi.fn()
+    sendMessage: vi.fn(send)
   };
 
   const adminMsg = (text: string): any => ({
@@ -2336,7 +2344,7 @@ describe('CommandHandler !conclude', () => {
   const mockSock: any = {
     user: { id: adminId },
     groupMetadata: vi.fn(),
-    sendMessage: vi.fn()
+    sendMessage: vi.fn(send)
   };
 
   const msgFrom = (text: string, participant: string): any => ({
@@ -2448,7 +2456,7 @@ describe('CommandHandler renders a reply in one language', () => {
     // across two languages.
     const racingSock: any = {
       user: { id: adminId },
-      sendMessage: vi.fn(),
+      sendMessage: vi.fn(send),
       groupMetadata: vi.fn().mockImplementation(async () => {
         db.setLocale(chatId, 'es');
         return { participants: [{ id: adminId, admin: 'admin' }] };

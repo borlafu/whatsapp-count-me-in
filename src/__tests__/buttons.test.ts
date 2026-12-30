@@ -23,7 +23,24 @@ describe('parseButtonId', () => {
 
 describe('eventButtons', () => {
   let db: DatabaseManager;
-  beforeEach(() => { db = new DatabaseManager(':memory:'); });
+  beforeEach(() => {
+    db = new DatabaseManager(':memory:');
+    vi.stubEnv('BUTTON_CHATS', '*');
+  });
+
+  const actions = () => eventButtons(db, chatId, 'en').map(b => parseButtonId(b.id)?.action);
+
+  it.each(['', 'other@g.us', '  '])('offers no private menu when BUTTON_CHATS is "%s"', value => {
+    vi.stubEnv('BUTTON_CHATS', value);
+    db.createEvent(chatId, 'Padel', 1, true, admin);
+    expect(actions()).toEqual(['join']);
+  });
+
+  it('offers the private menu to the groups BUTTON_CHATS lists', () => {
+    vi.stubEnv('BUTTON_CHATS', `other@g.us, ${chatId}`);
+    db.createEvent(chatId, 'Padel', 1, true, admin);
+    expect(actions()).toEqual(['join', 'menu']);
+  });
 
   it('offers a sign-up while there are spots and the waitlist once full', () => {
     db.createEvent(chatId, 'Padel', 1, true, admin);
@@ -56,20 +73,12 @@ describe('sendText', () => {
 
   beforeEach(() => { sendMessage.mockReset().mockResolvedValue(undefined); });
 
-  it.each(['', 'other@g.us', '  '])('sends plain text when BUTTON_CHATS is "%s"', async value => {
-    vi.stubEnv('BUTTON_CHATS', value);
-    await sendText(sock, chatId, { ...plain, buttons });
-    expect(sendMessage.mock.calls).toEqual([[chatId, plain, undefined]]);
-  });
-
-  it.each(['*', `other@g.us, ${chatId}`])('sends buttons when BUTTON_CHATS is "%s"', async value => {
-    vi.stubEnv('BUTTON_CHATS', value);
+  it('sends a text with its buttons', async () => {
     await sendText(sock, chatId, { ...plain, buttons });
     expect(sendMessage.mock.calls).toEqual([[chatId, { replyButtons: { body: 'hi', buttons }, mentions: [admin] }, undefined]]);
   });
 
   it('sends plain text when there are no buttons or the text is too long for them', async () => {
-    vi.stubEnv('BUTTON_CHATS', '*');
     const text = 'x'.repeat(MAX_BUTTON_BODY + 1);
     await sendText(sock, chatId, { ...plain, buttons: [] });
     await sendText(sock, chatId, { text, buttons });
@@ -77,7 +86,6 @@ describe('sendText', () => {
   });
 
   it('falls back to plain text when the message with buttons fails', async () => {
-    vi.stubEnv('BUTTON_CHATS', '*');
     vi.spyOn(console, 'warn').mockImplementationOnce(() => {});
     sendMessage.mockRejectedValueOnce(new Error('400'));
     await sendText(sock, chatId, { ...plain, buttons });

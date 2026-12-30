@@ -18,7 +18,7 @@ export interface ButtonTap {
 export interface OutgoingText {
   text: string;
   mentions?: string[] | undefined;
-  /** Shortcuts for what the text already says: some chats get the text alone. */
+  /** Shortcuts for what the text already says: the text goes alone if they cannot be sent. */
   buttons?: Button[] | undefined;
 }
 
@@ -42,15 +42,24 @@ const hasFreeSpot = (db: DatabaseManager, event: WhatsAppEvent): boolean =>
 const joinButton = (db: DatabaseManager, event: WhatsAppEvent, locale: Locale): Button =>
   ({ id: buttonId('join', event.id), text: t(locale, hasFreeSpot(db, event) ? 'buttonJoin' : 'buttonJoinWaitlist') });
 
+/** BUTTON_CHATS lists the group ids that get the private menu, separated by commas; "*" means every group. */
+function isMenuEnabled(chatId: string): boolean {
+  const chats = (process.env['BUTTON_CHATS'] ?? '').split(',').map(chat => chat.trim());
+  return chats.includes('*') || chats.includes(chatId);
+}
+
 /**
  * The buttons under the chat's active event: sign up, while anyone still can,
- * and the private menu, which stays for those who need to withdraw.
+ * and, where enabled, the private menu, which stays for those who need to withdraw.
  */
 export function eventButtons(db: DatabaseManager, chatId: string, locale: Locale): Button[] {
   const event = db.getActiveEvent(chatId);
   if (!event) return [];
   const menu = { id: buttonId('menu', event.id), text: t(locale, 'buttonMenu') };
-  return event.groups_triggered ? [menu] : [joinButton(db, event, locale), menu];
+  return [
+    ...(event.groups_triggered ? [] : [joinButton(db, event, locale)]),
+    ...(isMenuEnabled(chatId) ? [menu] : []),
+  ];
 }
 
 /** What one person can do about an event, for their private chat with the bot. */
@@ -86,22 +95,14 @@ export function offerButtons(eventId: number, locale: Locale): Button[] {
   ];
 }
 
-/** BUTTON_CHATS lists the group ids that get buttons, separated by commas; "*" means every group. */
-function areButtonsEnabled(chatId: string): boolean {
-  const chats = (process.env['BUTTON_CHATS'] ?? '').split(',').map(chat => chat.trim());
-  return chats.includes('*') || chats.includes(chatId);
-}
-
-/** Sends a text, with its buttons where they are enabled and as plain text everywhere else. */
+/** Sends a text with its buttons, or as plain text if it has none, is too long or they fail. */
 export async function sendText(
   sock: WASocket,
   chatId: string,
   { text, mentions = [], buttons = [] }: OutgoingText,
   options?: MiscMessageGenerationOptions,
-  /** The group whose BUTTON_CHATS setting applies, when writing to someone in private. */
-  groupId: string = chatId,
 ): Promise<void> {
-  if (buttons.length > 0 && text.length <= MAX_BUTTON_BODY && areButtonsEnabled(groupId)) {
+  if (buttons.length > 0 && text.length <= MAX_BUTTON_BODY) {
     try {
       await sock.sendMessage(chatId, { replyButtons: { body: text, buttons }, mentions }, options);
       return;
