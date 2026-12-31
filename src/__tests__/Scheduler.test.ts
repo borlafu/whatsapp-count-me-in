@@ -238,6 +238,7 @@ describe('Scheduler', () => {
           { id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" },
           { id: `cmi:menu:${db.getActiveEvent(chatId)!.id}`, text: "⚙️ My options" },
         ],
+        'Use !join to sign up.',
       );
       expect(sendMessage).toHaveBeenCalledWith(
         chatId,
@@ -247,6 +248,7 @@ describe('Scheduler', () => {
           { id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" },
           { id: `cmi:menu:${db.getActiveEvent(chatId)!.id}`, text: "⚙️ My options" },
         ],
+        'Use !join to sign up.',
       );
     });
 
@@ -268,6 +270,7 @@ describe('Scheduler', () => {
           { id: `cmi:join:${db.getActiveEvent(chatId)!.id}`, text: "✅ I'm in" },
           { id: `cmi:menu:${db.getActiveEvent(chatId)!.id}`, text: "⚙️ My options" },
         ],
+        'Use !join to sign up.',
       );
     });
 
@@ -387,7 +390,24 @@ describe('Scheduler', () => {
         expect.stringContaining('3/5'),
         undefined,
         expect.anything(),
+        'Use !join to sign up.',
       );
+      expect(sendMessage.mock.calls[0]![1]).toContain('Participants:*\n1. User 1 \n2. User 2');
+    });
+
+    it('lists the waitlist too, and mentions whoever has no known name', () => {
+      db.createEvent(chatId, 'Padel', 1, true, adminId, '2026-04-20T18:00:00.000Z', 'UTC');
+      const event = db.getActiveEvent(chatId)!;
+      db.addParticipant(event.id, '34600000001@s.whatsapp.net', '34600000001', 'joined');
+      db.addParticipant(event.id, 'u2@s.whatsapp.net', 'User 2', 'waitlisted');
+
+      createScheduler(Date.parse('2026-04-15T09:00:00.000Z')).start();
+      scheduler.stop();
+
+      const [, text, mentions] = sendMessage.mock.calls[0]!;
+      expect(text).toContain('1. @34600000001');
+      expect(text).toContain('Waitlist:*\n1. User 2');
+      expect(mentions).toEqual(['34600000001@s.whatsapp.net']);
     });
   });
 
@@ -536,7 +556,7 @@ describe('Scheduler auto-repeat', () => {
     expect(texts).toHaveLength(2);
     expect(texts[0]).toContain('concluded');
     expect(texts[1]).toContain('Padel');
-    expect(texts[1]).toContain('Use !join');
+    expect(sendMessage.mock.calls[1]![4]).toBe('Use !join to sign up.');
     expect(texts[1]).toMatch(/repeat/i);
   });
 
@@ -547,7 +567,7 @@ describe('Scheduler auto-repeat', () => {
 
     tickAt(AR_JUST_AFTER);
 
-    expect(sentTexts()[1]).toContain('Usa !unirse');
+    expect(sendMessage.mock.calls[1]![4]).toBe('Usa !unirse para apuntarte.');
   });
 
   it('honours a longer period', () => {

@@ -11,7 +11,7 @@ export async function safeReply(msg: WAMessage, chatId: string, sock: WASocket, 
   try {
     await sendText(sock, chatId, { text, ...options }, quote);
   } catch (err: any) {
-    await sendText(sock, chatId, { text, mentions: options.mentions });
+    await sendText(sock, chatId, { text, mentions: options.mentions, plainHint: options.plainHint });
   }
 }
 
@@ -23,7 +23,8 @@ export async function replyResult(msg: WAMessage, chatId: string, sock: WASocket
 /** Replies to a command that opens an event, adding the sign-up button when it did. */
 export async function replyWithSignUp(deps: Deps, msg: WAMessage, chatId: string, sock: WASocket, result: ServiceResult, locale: Locale) {
   const buttons = result.success ? eventButtons(deps.db, chatId, result.locale ?? locale) : [];
-  await replyResult(msg, chatId, sock, result, locale, { buttons });
+  const plainHint = buttons.length > 0 ? t(result.locale ?? locale, 'hintJoin') : undefined;
+  await replyResult(msg, chatId, sock, result, locale, { buttons, plainHint });
 }
 
 /**
@@ -35,9 +36,9 @@ export async function replyWithSignUp(deps: Deps, msg: WAMessage, chatId: string
  * of the reply — losing the aside is bad, losing the !status that comes after
  * it is worse.
  */
-export async function sendAside(chatId: string, sock: WASocket, text: string, mentions: string[], buttons?: Button[]) {
+export async function sendAside(chatId: string, sock: WASocket, text: string, mentions: string[], buttons?: Button[], plainHint?: string) {
   try {
-    await sendText(sock, chatId, { text, mentions, buttons });
+    await sendText(sock, chatId, { text, mentions, buttons, plainHint });
   } catch (err) {
     console.error('Failed to send follow-up message:', err);
   }

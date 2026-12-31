@@ -66,6 +66,12 @@ describe('sendText', () => {
     expect(sendMessage.mock.calls.map(c => c[1])).toEqual([plain, { text, mentions: [] }]);
   });
 
+  it('names the commands only when the text goes without its buttons', async () => {
+    await sendText(sock, chatId, { text: 'hi', buttons, plainHint: 'Use !join.' });
+    await sendText(sock, chatId, { text: 'hi', plainHint: 'Use !join.' });
+    expect(sendMessage.mock.calls.map(c => c[1].replyButtons?.body ?? c[1].text)).toEqual(['hi', 'hi\nUse !join.']);
+  });
+
   it('falls back to plain text when the message with buttons fails', async () => {
     vi.spyOn(console, 'warn').mockImplementationOnce(() => {});
     sendMessage.mockRejectedValueOnce(new Error('400'));

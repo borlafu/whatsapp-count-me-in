@@ -1,12 +1,12 @@
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
-import { holdsSpot, type Participant } from '../Database.js';
+import { holdsSpot } from '../Database.js';
 import { t, type Locale } from '../i18n.js';
 import { offerButtons, eventButtons } from '../buttons.js';
 import { formatEventDate, formatCountdown, formatGroups } from '../formatters.js';
 import type { ServiceResult } from '../EventService.js';
 import { isAdmin, replyResult, safeReply, sendAside, sendCheer } from './replies.js';
 import { resolveMentions, type Mention } from './mentions.js';
-import { listedName } from '../memberNames.js';
+import { formatParticipantList } from '../participantList.js';
 import type { Deps } from './deps.js';
 
 export async function handleJoin(deps: Deps, msg: WAMessage, chatId: string, targetUserId: string, targetUserName: string, sock: WASocket, locale: Locale, forceWaitlist: boolean) {
@@ -105,7 +105,7 @@ export async function replyToWithdrawal(deps: Deps, msg: WAMessage, chatId: stri
 
   if (result.promotion) {
     const p = result.promotion;
-    await sendAside(chatId, sock, t(locale, 'slotOpened', p.userId.split('@')[0] ?? '', p.eventTitle), [p.userId], offerButtons(p.eventId, locale));
+    await sendAside(chatId, sock, t(locale, 'slotOpened', p.userId.split('@')[0] ?? '', p.eventTitle), [p.userId], offerButtons(p.eventId, locale), t(locale, 'hintAnswerOffer'));
   }
 
   if (result.showStatus) {
@@ -123,13 +123,19 @@ export async function replyToWithdrawal(deps: Deps, msg: WAMessage, chatId: stri
 }
 
 export async function handleStatus(deps: Deps, msg: WAMessage, chatId: string, sock: WASocket, locale: Locale) {
-  const result = deps.eventService.getStatus(chatId);
-  if (!result.success) {
-    return await replyResult(msg, chatId, sock, result, locale);
+  const board = statusBoard(deps, chatId, locale);
+  if ('result' in board) {
+    return await replyResult(msg, chatId, sock, board.result, locale);
   }
+  await safeReply(msg, chatId, sock, board.text, { mentions: board.mentions, buttons: eventButtons(deps.db, chatId, locale) });
+}
+
+/** The status of the chat's event as a message, or the service result saying why there is none. */
+export function statusBoard(deps: Deps, chatId: string, locale: Locale): { text: string; mentions: string[] } | { result: ServiceResult } {
+  const result = deps.eventService.getStatus(chatId);
+  if (!result.success) return { result };
   const data = result.data!;
   const joined = data.participants.filter(p => holdsSpot(p.status));
-  const waitlisted = data.participants.filter(p => p.status === 'waitlisted');
 
   let text = `${t(locale, 'statusHeader', data.title)}\n`;
   text += `${t(locale, 'statusSlots', joined.length, data.slots)}\n`;
@@ -145,23 +151,6 @@ export async function handleStatus(deps: Deps, msg: WAMessage, chatId: string, s
     }
   }
 
-  text += `\n${t(locale, 'statusParticipants')}\n`;
-  const mentions: string[] = [];
-  const displayName = (p: Participant) => {
-    // Guests have no WhatsApp account to mention: their name is what was typed.
-    if (p.invited_by) return t(locale, 'statusGuest', p.user_name, p.invited_by_name || 'Admin');
-    const { name, mention } = listedName(p.user_id, p.user_name, deps.contactNames);
-    if (mention) mentions.push(mention);
-    return name;
-  };
-  joined.forEach((p, i) => {
-    text += `${i + 1}. ${displayName(p)} ${p.status === 'pending_promotion' ? t(locale, 'statusPendingTag') : ''}\n`;
-  });
-  if (waitlisted.length > 0) {
-    text += `\n${t(locale, 'statusWaitlist')}\n`;
-    waitlisted.forEach((p, i) => {
-      text += `${i + 1}. ${displayName(p)}\n`;
-    });
-  }
-  await safeReply(msg, chatId, sock, text, { mentions, buttons: eventButtons(deps.db, chatId, locale) });
+  const list = formatParticipantList(data.participants, deps.contactNames, locale);
+  return { text: `${text}\n${list.text}`, mentions: list.mentions };
 }

@@ -29,6 +29,13 @@ export interface MessageTemplates {
   buttonNotYours: () => string;
   buttonMenu: () => string;
   buttonLeave: () => string;
+  buttonStatus: () => string;
+  buttonHelp: () => string;
+
+  // Commands named only where a message goes without its buttons
+  hintJoin: () => string;
+  hintAnswerOffer: () => string;
+  helpInGroup: () => string;
 
   // Private menu
   menuJoined: () => string;
@@ -183,8 +190,8 @@ const messages: Record<Locale, MessageTemplates> = {
     langUsage: () => 'Usage: !lang en|es',
     langInvalid: () => 'Supported languages: en, es',
     createUsage: () => 'Usage: !create "Event Title" <slots> [YYYY-MM-DD HH:MM Timezone]',
-    eventCreated: (title, slots) => `✅ Event "${title}" created!\nSlots: ${slots}\nUse !join to sign up.`,
-    eventScheduled: (title, slots, dateStr) => `✅ Event "${title}" created!\nSlots: ${slots}\n📅 ${dateStr}\nUse !join to sign up.`,
+    eventCreated: (title, slots) => `✅ Event "${title}" created!\nSlots: ${slots}`,
+    eventScheduled: (title, slots, dateStr) => `✅ Event "${title}" created!\nSlots: ${slots}\n📅 ${dateStr}`,
     activeEventExists: () => 'There is already an active event in this group.',
     eventInPast: () => '⚠️ That date and time has already passed. Pick a future date for the event.',
     unexpectedArgs: (extra, usage) => `⚠️ I did not understand "${extra}", so I did nothing.\n${usage}`,
@@ -197,6 +204,11 @@ const messages: Record<Locale, MessageTemplates> = {
     buttonNotYours: () => 'That spot was offered to someone else. Use !join to sign up or !leave to withdraw.',
     buttonMenu: () => '⚙️ My options',
     buttonLeave: () => '🚪 Leave',
+    buttonStatus: () => '📊 Event status',
+    buttonHelp: () => '📖 All commands',
+    hintJoin: () => 'Use !join to sign up.',
+    hintAnswerOffer: () => 'Reply with !join to confirm or !leave to decline.',
+    helpInGroup: () => 'These commands work in the group.',
     menuJoined: () => '✅ You are signed up.',
     menuWaitlisted: () => '⏳ You are on the waitlist.',
     menuPending: () => '🔔 A spot is waiting for your answer.',
@@ -266,9 +278,9 @@ const messages: Record<Locale, MessageTemplates> = {
     statusEventDate: (dateStr) => `📅 ${dateStr}`,
     statusCountdown: (countdown) => `⏱ In ${countdown}`,
     statusCountdownSoon: () => `⏱ Starting soon!`,
-    slotOpened: (mention, title) => `🔊 Attention @${mention}! A slot opened up for "${title}".\nReply with !join to confirm or !leave to decline.`,
+    slotOpened: (mention, title) => `🔊 Attention @${mention}! A slot opened up for "${title}".`,
     promotionExpired: (mention, title) => `⏰ @${mention} did not confirm the spot in "${title}" in time, so it has been released.`,
-    promotionExpiredNext: (mention, title, nextMention) => `⏰ @${mention} did not confirm the spot in "${title}" in time, so it passed to @${nextMention}.\n@${nextMention}: reply with !join to confirm or !leave to decline.`,
+    promotionExpiredNext: (mention, title, nextMention) => `⏰ @${mention} did not confirm the spot in "${title}" in time, so it passed to @${nextMention}.`,
     inviteUsage: () => 'Usage: !invite "Guest Name"',
     guestJoined: (guestName, inviterName, title) => `✅ ${guestName} (invited by ${inviterName}) has joined "${title}".`,
     guestJoinedWaitlist: (guestName, inviterName, title) => `⏳ ${guestName} (invited by ${inviterName}) has been added to the waitlist for "${title}".`,
@@ -289,7 +301,7 @@ const messages: Record<Locale, MessageTemplates> = {
     autoRepeatStatus: (period) => period === null
       ? '🔁 Auto-repeat is off. Admins can turn it on with !autorepeat 1w.'
       : `🔁 Auto-repeat is on: every ${period}. Admins can change it with !autorepeat [Nd|Nw|off].`,
-    eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Auto-repeat (every ${period}): next "${title}" is ready!\nSlots: ${slots}\n📅 ${dateStr}\nUse !join to sign up.`,
+    eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Auto-repeat (every ${period}): next "${title}" is ready!\nSlots: ${slots}\n📅 ${dateStr}`,
     autoGroupUsage: () => 'Usage: !autogroup [Xh|XhYm] [size] or !autogroup off — e.g. !autogroup 1h, !autogroup 90m 4, !autogroup off. Size is 2 or more.',
     autoGroupOn: (offset, size) => `👥 Auto-groups on: ${offset} before an event starts, sign-ups close and teams of ${size} are drawn.`,
     autoGroupOff: () => '👥 Auto-groups are off.',
@@ -300,7 +312,7 @@ const messages: Record<Locale, MessageTemplates> = {
     remindersOn: () => '🔔 Daily reminders enabled.',
     remindersOff: () => '🔕 Daily reminders disabled.',
     reminderMessage: (title, available, total, countdown) =>
-      `🔔 *Reminder: "${title}"*\nSlots available: ${available}/${total}\n⏱ ${countdown} to go!\nUse !join to sign up.`,
+      `🔔 *Reminder: "${title}"*\nSlots available: ${available}/${total}\n⏱ ${countdown} to go!`,
     bulkPromoted: (names, title) => `🎉 The following people have been automatically promoted to "${title}": ${names}`,
     cheerFirstTime: (mention) => `🎉 We have a new arrival! Welcome, @${mention}!`,
     cheerStreak: (mention, count) => `🔥 @${mention} has joined ${count} times in a row — on a roll!`,
@@ -340,8 +352,8 @@ const messages: Record<Locale, MessageTemplates> = {
     langUsage: () => 'Uso: !idioma en|es',
     langInvalid: () => 'Idiomas disponibles: en, es',
     createUsage: () => 'Uso: !crear "Título del Evento" <plazas> [YYYY-MM-DD HH:MM Zona]',
-    eventCreated: (title, slots) => `✅ Evento "${title}" creado!\nPlazas: ${slots}\nUsa !unirse para apuntarte.`,
-    eventScheduled: (title, slots, dateStr) => `✅ Evento "${title}" creado!\nPlazas: ${slots}\n📅 ${dateStr}\nUsa !unirse para apuntarte.`,
+    eventCreated: (title, slots) => `✅ Evento "${title}" creado!\nPlazas: ${slots}`,
+    eventScheduled: (title, slots, dateStr) => `✅ Evento "${title}" creado!\nPlazas: ${slots}\n📅 ${dateStr}`,
     activeEventExists: () => 'Ya hay un evento activo en este grupo.',
     eventInPast: () => '⚠️ Esa fecha y hora ya han pasado. Elige una fecha futura para el evento.',
     unexpectedArgs: (extra, usage) => `⚠️ No he entendido "${extra}", así que no he hecho nada.\n${usage}`,
@@ -354,6 +366,11 @@ const messages: Record<Locale, MessageTemplates> = {
     buttonNotYours: () => 'Esa plaza se ha ofrecido a otra persona. Usa !unirse para apuntarte o !salir para borrarte.',
     buttonMenu: () => '⚙️ Mis opciones',
     buttonLeave: () => '🚪 Salir',
+    buttonStatus: () => '📊 Estado del evento',
+    buttonHelp: () => '📖 Ver comandos',
+    hintJoin: () => 'Usa !unirse para apuntarte.',
+    hintAnswerOffer: () => 'Responde con !unirse para confirmar o !salir para rechazar.',
+    helpInGroup: () => 'Estos comandos se usan en el grupo.',
     menuJoined: () => '✅ Estás apuntado.',
     menuWaitlisted: () => '⏳ Estás en la lista de espera.',
     menuPending: () => '🔔 Tienes una plaza pendiente de respuesta.',
@@ -423,9 +440,9 @@ const messages: Record<Locale, MessageTemplates> = {
     statusEventDate: (dateStr) => `📅 ${dateStr}`,
     statusCountdown: (countdown) => `⏱ En ${countdown}`,
     statusCountdownSoon: () => `⏱ ¡Empieza pronto!`,
-    slotOpened: (mention, title) => `🔊 ¡Atención @${mention}! Se ha liberado una plaza en "${title}".\nResponde con !unirse para confirmar o !salir para rechazar.`,
+    slotOpened: (mention, title) => `🔊 ¡Atención @${mention}! Se ha liberado una plaza en "${title}".`,
     promotionExpired: (mention, title) => `⏰ @${mention} no confirmó su plaza en "${title}" a tiempo, así que se ha liberado.`,
-    promotionExpiredNext: (mention, title, nextMention) => `⏰ @${mention} no confirmó su plaza en "${title}" a tiempo, así que pasa a @${nextMention}.\n@${nextMention}: responde con !unirse para confirmar o !salir para rechazar.`,
+    promotionExpiredNext: (mention, title, nextMention) => `⏰ @${mention} no confirmó su plaza en "${title}" a tiempo, así que pasa a @${nextMention}.`,
     inviteUsage: () => 'Uso: !invitar "Nombre del Invitado"',
     guestJoined: (guestName, inviterName, title) => `✅ ${guestName} (invitado/a por ${inviterName}) se ha unido a "${title}".`,
     guestJoinedWaitlist: (guestName, inviterName, title) => `⏳ ${guestName} (invitado/a por ${inviterName}) ha sido añadido/a a la lista de espera de "${title}".`,
@@ -446,7 +463,7 @@ const messages: Record<Locale, MessageTemplates> = {
     autoRepeatStatus: (period) => period === null
       ? '🔁 La repetición automática está desactivada. Los admins pueden activarla con !autorepetir 1w.'
       : `🔁 Repetición automática activada: cada ${period}. Los admins pueden cambiarla con !autorepetir [Nd|Nw|off].`,
-    eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Repetición automática (cada ${period}): ¡ya está listo el próximo "${title}"!\nPlazas: ${slots}\n📅 ${dateStr}\nUsa !unirse para apuntarte.`,
+    eventAutoRepeated: (title, slots, dateStr, period) => `🔁 Repetición automática (cada ${period}): ¡ya está listo el próximo "${title}"!\nPlazas: ${slots}\n📅 ${dateStr}`,
     autoGroupUsage: () => 'Uso: !autogrupos [Xh|XhYm] [tamaño] o !autogrupos off — p. ej. !autogrupos 1h, !autogrupos 90m 4, !autogrupos off. El tamaño es 2 o más.',
     autoGroupOn: (offset, size) => `👥 Grupos automáticos activados: ${offset} antes de que empiece un evento se cierran las inscripciones y se sortean equipos de ${size}.`,
     autoGroupOff: () => '👥 Grupos automáticos desactivados.',
@@ -457,7 +474,7 @@ const messages: Record<Locale, MessageTemplates> = {
     remindersOn: () => '🔔 Recordatorios diarios activados.',
     remindersOff: () => '🔕 Recordatorios diarios desactivados.',
     reminderMessage: (title, available, total, countdown) =>
-      `🔔 *Recordatorio: "${title}"*\nPlazas disponibles: ${available}/${total}\n⏱ ¡Faltan ${countdown}!\nUsa !unirse para apuntarte.`,
+      `🔔 *Recordatorio: "${title}"*\nPlazas disponibles: ${available}/${total}\n⏱ ¡Faltan ${countdown}!`,
     bulkPromoted: (names, title) => `🎉 Las siguientes personas han sido promovidas automáticamente a "${title}": ${names}`,
     cheerFirstTime: (mention) => `🎉 ¡Tenemos nueva incorporación! ¡Bienvenido/a @${mention}!`,
     cheerStreak: (mention, count) => `🔥 ¡@${mention} se ha unido ${count} veces seguidas, está en racha!`,

@@ -175,10 +175,11 @@ class WhatsAppBot {
     this.scheduler = new Scheduler(
       this.db,
       this.eventService,
-      (chatId, text, mentions, buttons) => sendText(sock, chatId, { text, mentions, buttons }),
+      (chatId, text, mentions, buttons, plainHint) => sendText(sock, chatId, { text, mentions, buttons, plainHint }),
       chatId => this.db.getLocale(chatId),
       Date.now,
       readPromotionTimeoutMs(),
+      this.contactNames,
     );
     this.scheduler.start();
   }

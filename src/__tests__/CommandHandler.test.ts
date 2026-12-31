@@ -1112,7 +1112,7 @@ describe('CommandHandler', () => {
         await handler.handleCommand(createTap(`cmi:menu:${activeId()}`), mockSock);
 
         expect(sentTo(chatId)).toEqual([]);
-        expect(lastMenu().actions).toEqual(['join']);
+        expect(lastMenu().actions).toEqual(['join', 'status', 'help']);
         expect(lastMenu().text.split('\n').slice(0, 3)).toEqual(['👥 Group: Monday padel', '*Padel*', '❌ You are not signed up.']);
       });
 
@@ -1144,7 +1144,7 @@ describe('CommandHandler', () => {
         expect(statusOf(nextId)).toBe('pending_promotion');
         expect(sentTo(chatId)).toHaveLength(2);
         expect(mockSock.sendMessage.mock.calls.filter((c: any[]) => c[0] === chatId).map((c: any[]) => c[2])).toEqual([undefined, undefined]);
-        expect(lastMenu().actions).toEqual(['join']);
+        expect(lastMenu().actions).toEqual(['join', 'status', 'help']);
       });
 
       it('finds the sign-up when the private chat uses another id than the group', async () => {
@@ -1162,7 +1162,7 @@ describe('CommandHandler', () => {
         await handler.handleCommand(createPrivateTap('join'), mockSock);
 
         expect(statusOf(lid)).toBe('joined');
-        expect(lastMenu().actions).toEqual(['leave']);
+        expect(lastMenu().actions).toEqual(['leave', 'status', 'help']);
       });
 
       it('ignores people who are not in the group', async () => {
@@ -1176,7 +1176,7 @@ describe('CommandHandler', () => {
         await handler.handleCommand(createPrivateTap('leave'), mockSock);
 
         expect(sentTo(chatId)).toEqual([]);
-        expect(lastMenu().actions).toEqual(['join']);
+        expect(lastMenu().actions).toEqual(['join', 'status', 'help']);
       });
 
       it('refuses a button from an earlier event', async () => {
@@ -1198,8 +1198,29 @@ describe('CommandHandler', () => {
         await handler.handleCommand(createTap(`cmi:menu:${activeId()}`), mockSock);
 
         const sent = sentTo(userId).at(-1);
-        expect(sent.replyButtons).toBeUndefined();
-        expect(sent.text).toContain("can't leave");
+        expect(lastMenu().actions).toEqual(['status', 'help']);
+        expect(sent.replyButtons.body).toContain("can't leave");
+      });
+
+      it('answers the status button in private, naming the group', async () => {
+        service.joinEvent(chatId, userId, 'Test User');
+
+        await handler.handleCommand(createPrivateTap('status'), mockSock);
+
+        expect(sentTo(chatId)).toEqual([]);
+        expect(sentTo(userId)).toHaveLength(1);
+        expect(sentTo(userId)[0].text).toContain('Group: Monday padel');
+        expect(sentTo(userId)[0].text).toContain('1. Test User');
+      });
+
+      it('answers the commands button in private, also after the event is gone', async () => {
+        const oldId = activeId();
+        service.cancelEvent(chatId);
+
+        await handler.handleCommand(createPrivateTap('help', oldId), mockSock);
+
+        expect(sentTo(chatId)).toEqual([]);
+        expect(sentTo(userId)[0].text).toContain('!create');
       });
 
       it('does not let a button in the group withdraw anyone', async () => {
