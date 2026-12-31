@@ -2,6 +2,7 @@ import { holdsSpot, type DatabaseManager, type WhatsAppEvent } from './Database.
 import type { EventService } from './EventService.js';
 import { offerButtons, eventButtons, type Button } from './buttons.js';
 import { t, type Locale } from './i18n.js';
+import { festiveLine } from './festive.js';
 import { formatParticipantList } from './participantList.js';
 import { formatCountdown, formatEventDate, formatGroups, formatPeriod } from './formatters.js';
 
@@ -171,6 +172,8 @@ export class Scheduler {
         text += `\n\n${list.text.trimEnd()}`;
         if (list.mentions.length > 0) mentions = list.mentions;
       }
+      const festive = festiveLine(todayStr, locale);
+      if (festive) text += `\n\n${festive}`;
       this.sendMessage(event.chat_id, text, mentions, eventButtons(this.db, event.chat_id, locale), t(locale, 'hintJoin'))
         .catch(console.error);
     }
