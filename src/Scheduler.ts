@@ -2,6 +2,7 @@ import { holdsSpot, type DatabaseManager, type WhatsAppEvent } from './Database.
 import type { EventService } from './EventService.js';
 import { offerButtons, eventButtons, type Button } from './buttons.js';
 import { t, type Locale } from './i18n.js';
+import { formatParticipantList } from './participantList.js';
 import { formatCountdown, formatEventDate, formatGroups, formatPeriod } from './formatters.js';
 
 /** How long a freed spot waits for its offered person before moving on. */
@@ -19,11 +20,12 @@ export class Scheduler {
   constructor(
     private db: DatabaseManager,
     private eventService: EventService,
-    private sendMessage: (chatId: string, text: string, mentions?: string[], buttons?: Button[]) => Promise<void>,
+    private sendMessage: (chatId: string, text: string, mentions?: string[], buttons?: Button[], plainHint?: string) => Promise<void>,
     private getLocale: (chatId: string) => Locale,
     private nowFn: () => number = Date.now,
     /** 0 turns expiry off. */
     private promotionTtlMs: number = DEFAULT_PROMOTION_TTL_MS,
+    private contactNames: Map<string, string> = new Map(),
   ) {}
 
   start() {
@@ -49,7 +51,8 @@ export class Scheduler {
         : t(locale, 'promotionExpired', expiredNumber, item.eventTitle);
       const mentions = item.promoted ? [item.expired.userId, item.promoted.userId] : [item.expired.userId];
       const buttons = item.promoted ? offerButtons(item.eventId, locale) : undefined;
-      this.sendMessage(item.chatId, text, mentions, buttons).catch(console.error);
+      const hint = item.promoted ? t(locale, 'hintAnswerOffer') : undefined;
+      this.sendMessage(item.chatId, text, mentions, buttons, hint).catch(console.error);
     }
   }
 
@@ -68,7 +71,7 @@ export class Scheduler {
     const locale = result.locale ?? this.getLocale(concluded.chat_id);
     const dateStr = formatEventDate(next.event_at, next.timezone, locale);
     const text = t(locale, 'eventAutoRepeated', next.title, next.slots, dateStr, formatPeriod(days, locale));
-    this.sendMessage(concluded.chat_id, text, undefined, eventButtons(this.db, concluded.chat_id, locale))
+    this.sendMessage(concluded.chat_id, text, undefined, eventButtons(this.db, concluded.chat_id, locale), t(locale, 'hintJoin'))
       .catch(console.error);
   }
 
@@ -161,8 +164,14 @@ export class Scheduler {
       const joinedCount = participants.filter(p => holdsSpot(p.status)).length;
       const available = event.slots - joinedCount;
       const countdown = formatCountdown(msUntilEvent);
-      const text = t(locale, 'reminderMessage', event.title, available, event.slots, countdown);
-      this.sendMessage(event.chat_id, text, undefined, eventButtons(this.db, event.chat_id, locale))
+      let text = t(locale, 'reminderMessage', event.title, available, event.slots, countdown);
+      let mentions: string[] | undefined;
+      if (participants.length > 0) {
+        const list = formatParticipantList(participants, this.contactNames, locale);
+        text += `\n\n${list.text.trimEnd()}`;
+        if (list.mentions.length > 0) mentions = list.mentions;
+      }
+      this.sendMessage(event.chat_id, text, mentions, eventButtons(this.db, event.chat_id, locale), t(locale, 'hintJoin'))
         .catch(console.error);
     }
   }

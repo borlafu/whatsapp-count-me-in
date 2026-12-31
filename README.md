@@ -76,7 +76,7 @@ Bot (an hour before kick-off):
 - **Auto-close and groups**: close registrations and post balanced random teams a set time before every event of the chat (`!autogroup 1h`, or `!autogroup 1h 3` for teams of 3). One team size per chat, shared with `!groups`.
 - **Auto-conclude**: a timed event concludes itself when its time is reached.
 - **Recurring events**: `!repeat` recreates the last event a week later (or `2w`, `3d`, …), keeping its wall-clock time across daylight-saving changes. `!autorepeat 1w` does it on its own: when a timed event reaches its start time and concludes itself, the next one is created and announced in the group.
-- **Daily reminders** at 09:00 UTC for upcoming timed events (toggle with `!reminders`).
+- **Daily reminders** at 09:00 UTC, with the free spots, time left and sign-up list, for upcoming timed events (toggle with `!reminders`).
 
 **Friendly bot**
 
@@ -137,6 +137,8 @@ The bot also adds buttons: sign up (or join the waitlist once
 full) on announcements, reminders and the `!status` board, and confirm or decline on a freed spot.
 *My options* sits next to sign-up and makes the bot message whoever taps it in private, with the buttons
 that fit them: sign up, leave, or confirm and decline. What they do there is announced in the group.
+The same private menu shows the event status and the command list, answered in private.
+Messages with buttons do not name the `!` commands; they do when they have to go out as plain text.
 Only the person a spot was offered to can answer it, and a button from an earlier event does
 nothing. The group itself has no button to withdraw, so a stray tap never costs anyone their place.
 

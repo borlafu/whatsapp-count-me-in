@@ -1,11 +1,11 @@
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import { getInteractiveResponse, jidNormalizedUser } from '@whiskeysockets/baileys';
-import { t } from '../i18n.js';
+import { renderMessage, t, type Locale } from '../i18n.js';
 import { parseButtonId, privateMenu, sendText, type ButtonTap } from '../buttons.js';
 import { collectMemberJids, findParticipant, resolveMemberName } from '../memberNames.js';
 import { safeReply } from './replies.js';
 import { collectBotJids } from './mentions.js';
-import { handleJoin, replyToWithdrawal } from './participation.js';
+import { handleJoin, replyToWithdrawal, statusBoard } from './participation.js';
 import type { Deps } from './deps.js';
 
 /**
@@ -27,8 +27,8 @@ export async function handleTap(deps: Deps, msg: WAMessage, chatId: string, user
       return await safeReply(msg, chatId, sock, t(locale, 'menuNotSent'));
     }
   }
-  // Leaving is only offered in private, where a stray tap costs two.
-  if (tap.action === 'leave') return;
+  // Only the private menu offers these. Leaving stays there so a stray tap costs two.
+  if (tap.action === 'leave' || tap.action === 'status' || tap.action === 'help') return;
 
   // Anyone in the group can tap an offer. Without this check, a confirmed
   // player tapping someone else's "Decline" would give up their own spot.
@@ -73,9 +73,21 @@ export async function handlePrivateTap(deps: Deps, msg: WAMessage, privateChatId
   console.log(`Private button tapped: ${tap.action} on event ${tap.eventId}`);
   const locale = deps.db.getLocale(groupId);
 
+  // The command list is the same whatever became of the event.
+  if (tap.action === 'help') {
+    const text = `${t(locale, 'helpInGroup')}\n\n${t(locale, 'helpMessage')}`;
+    return await safeReply(msg, privateChatId, sock, withGroup(locale, subject, text));
+  }
+
   if (deps.db.getActiveEvent(groupId)?.id !== event.id) {
-    const notice = t(locale, 'menuStale');
-    return await safeReply(msg, privateChatId, sock, subject ? `${t(locale, 'menuGroup', subject)}\n${notice}` : notice);
+    return await safeReply(msg, privateChatId, sock, withGroup(locale, subject, t(locale, 'menuStale')));
+  }
+
+  if (tap.action === 'status') {
+    const board = statusBoard(deps, groupId, locale);
+    const text = 'result' in board ? renderMessage(locale, board.result.messageKey, board.result.params) : board.text;
+    const mentions = 'result' in board ? [] : board.mentions;
+    return await safeReply(msg, privateChatId, sock, withGroup(locale, subject, text), { mentions });
   }
 
   const offered = privateMenu(deps.db, event, userId, locale).buttons.map(b => parseButtonId(b.id)!.action);
@@ -90,6 +102,10 @@ export async function handlePrivateTap(deps: Deps, msg: WAMessage, privateChatId
   }
   await sendMenu(deps, privateChatId, event.id, userId, sock, subject);
 }
+
+/** Names the group above a private answer, since several groups share that chat. */
+const withGroup = (locale: Locale, subject: string | undefined, text: string): string =>
+  subject ? `${t(locale, 'menuGroup', subject)}\n${text}` : text;
 
 /** The group's title, or nothing: a menu without it beats no menu. */
 async function groupName(groupId: string, sock: WASocket): Promise<string | undefined> {

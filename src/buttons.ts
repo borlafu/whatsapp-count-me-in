@@ -2,7 +2,7 @@ import type { MiscMessageGenerationOptions, WASocket } from '@whiskeysockets/bai
 import { holdsSpot, type DatabaseManager, type WhatsAppEvent } from './Database.js';
 import { t, type Locale } from './i18n.js';
 
-const ACTIONS = ['join', 'confirm', 'decline', 'menu', 'leave'] as const;
+const ACTIONS = ['join', 'confirm', 'decline', 'menu', 'leave', 'status', 'help'] as const;
 export type ButtonAction = (typeof ACTIONS)[number];
 
 export interface Button {
@@ -20,6 +20,8 @@ export interface OutgoingText {
   mentions?: string[] | undefined;
   /** Shortcuts for what the text already says: the text goes alone if they cannot be sent. */
   buttons?: Button[] | undefined;
+  /** The commands that do what the buttons do, added only when the text goes without them. */
+  plainHint?: string | undefined;
 }
 
 /** Longer texts go out without buttons, so a client's body limit never cuts a participant list short. */
@@ -60,7 +62,7 @@ export function privateMenu(
   userId: string,
   locale: Locale,
   groupName?: string,
-): { text: string; buttons: Button[] } {
+): { text: string; buttons: Button[]; plainHint: string } {
   const status = db.getParticipant(event.id, userId)?.status;
   const leave = { id: buttonId('leave', event.id), text: t(locale, 'buttonLeave') };
   // Same rule as !leave: after the teams are drawn a spot needs someone to take it.
@@ -84,8 +86,11 @@ export function privateMenu(
   // so each opens with the group and the event.
   lines.unshift(`*${event.title}*`);
   if (groupName) lines.unshift(t(locale, 'menuGroup', groupName));
-  lines.push('', t(locale, 'menuCommands'));
-  return { text: lines.join('\n'), buttons };
+  buttons.push(
+    { id: buttonId('status', event.id), text: t(locale, 'buttonStatus') },
+    { id: buttonId('help', event.id), text: t(locale, 'buttonHelp') },
+  );
+  return { text: lines.join('\n'), buttons, plainHint: t(locale, 'menuCommands') };
 }
 
 /** The answers to a freed spot, for the person it was offered to. */
@@ -100,7 +105,7 @@ export function offerButtons(eventId: number, locale: Locale): Button[] {
 export async function sendText(
   sock: WASocket,
   chatId: string,
-  { text, mentions = [], buttons = [] }: OutgoingText,
+  { text, mentions = [], buttons = [], plainHint }: OutgoingText,
   options?: MiscMessageGenerationOptions,
 ): Promise<void> {
   if (buttons.length > 0 && text.length <= MAX_BUTTON_BODY) {
@@ -111,5 +116,5 @@ export async function sendText(
       console.warn('Could not send a message with buttons; sending it as plain text:', err);
     }
   }
-  await sock.sendMessage(chatId, { text, mentions }, options);
+  await sock.sendMessage(chatId, { text: plainHint ? `${text}\n${plainHint}` : text, mentions }, options);
 }
