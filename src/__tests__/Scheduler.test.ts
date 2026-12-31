@@ -411,6 +411,24 @@ describe('Scheduler', () => {
     });
   });
 
+  describe('festive dates', () => {
+    const reminderOn = (day: string) => {
+      db.createEvent(chatId, 'Padel', 4, true, adminId, '2027-01-04T18:00:00.000Z', 'UTC');
+      const s = createScheduler(Date.parse(`${day}T09:00:00.000Z`));
+      s.start();
+      s.stop();
+      return sendMessage.mock.calls[0]![1] as string;
+    };
+
+    it('ends the reminder with a greeting on a festive date', () => {
+      expect(reminderOn('2027-01-01')).toMatch(/\n\n🥂 Happy New Year!.*$/);
+    });
+
+    it('adds nothing on an ordinary day', () => {
+      expect(reminderOn('2027-01-02')).not.toContain('Happy');
+    });
+  });
+
   describe('events without scheduling', () => {
     it('should ignore events without event_at', () => {
       eventService.createEvent(chatId, 'No Date Event', 10, adminId);

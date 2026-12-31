@@ -76,7 +76,7 @@ Bot (an hour before kick-off):
 - **Auto-close and groups**: close registrations and post balanced random teams a set time before every event of the chat (`!autogroup 1h`, or `!autogroup 1h 3` for teams of 3). One team size per chat, shared with `!groups`.
 - **Auto-conclude**: a timed event concludes itself when its time is reached.
 - **Recurring events**: `!repeat` recreates the last event a week later (or `2w`, `3d`, …), keeping its wall-clock time across daylight-saving changes. `!autorepeat 1w` does it on its own: when a timed event reaches its start time and concludes itself, the next one is created and announced in the group.
-- **Daily reminders** at 09:00 UTC, with the free spots, time left and sign-up list, for upcoming timed events (toggle with `!reminders`).
+- **Daily reminders** at 09:00 UTC, with the free spots, time left and sign-up list, for upcoming timed events (toggle with `!reminders`). On a few festive dates (New Year, Three Kings, Valentine's, Halloween, Christmas and others) it ends with a themed line.
 
 **Friendly bot**
 
