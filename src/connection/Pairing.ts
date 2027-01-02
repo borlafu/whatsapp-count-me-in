@@ -25,8 +25,8 @@ const CODE_BACKOFF_MAX_MS = 60 * 60_000;
 const RATE_LIMIT_PAUSE_MS = 60 * 60_000;
 const RATE_LIMIT_STATUS = 429;
 /** The operator's time zone, used for every time shown in the alert. */
-const OPERATOR_TIMEZONE = 'Europe/Prague';
-const OPERATOR_TIMEZONE_LABEL = 'Prague time';
+const OPERATOR_TIMEZONE = 'Europe/Madrid';
+const OPERATOR_TIMEZONE_LABEL = 'Madrid time';
 
 /** Why a pairing window ended; decides the closing text of the pushed alert. */
 export type PairingOutcome = 'linked' | 'superseded';

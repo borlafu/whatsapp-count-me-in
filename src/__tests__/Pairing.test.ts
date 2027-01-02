@@ -154,7 +154,7 @@ describe('Pairing', () => {
       expect(body).not.toContain('Pairing code:');
       expect(body).toContain('scan the attached QR code');
       expect(alerts.at(-1)?.copyText).toBeUndefined();
-      expect(body).toContain('Next pairing code: about 08:05:00 (Prague time).');
+      expect(body).toContain('Next pairing code: about 08:05:00 (Madrid time).');
     });
 
     it('pauses codes for an hour after rate-overlimit, even across a credential reset', async () => {
@@ -168,7 +168,7 @@ describe('Pairing', () => {
       await pairing.reset('superseded');
       expect(await at(10 * MINUTE)).toBe(1);
       expect(alerts.at(-1)?.body).toContain(
-        'WhatsApp is limiting pairing codes. Next try: about 09:00:00 (Prague time).',
+        'WhatsApp is limiting pairing codes. Next try: about 09:00:00 (Madrid time).',
       );
       expect(await at(60 * MINUTE)).toBe(2);
     });
@@ -274,7 +274,7 @@ describe('Pairing', () => {
       const expired = alerts[1]!;
       expect(expired.replaceKey).toBe(alerts[0]!.replaceKey);
       expect(expired.body).toContain('The pairing code has expired');
-      expect(expired.body).toContain('Next pairing code: about 08:05:00 (Prague time).');
+      expect(expired.body).toContain('Next pairing code: about 08:05:00 (Madrid time).');
       expect(expired.body).not.toContain('ABCD1234');
       expect(expired.copyText).toBeUndefined();
       expect(expired.attachment).toBeUndefined();
@@ -398,7 +398,7 @@ describe('Pairing', () => {
     await pairing.handleQr('2@abc', sock);
 
     expect(alerts[0]?.body).toContain('The WhatsApp session was lost: Connection Failure (status 401)');
-    expect(alerts[0]?.body).toContain('Valid until about 08:57:04 (Prague time).');
+    expect(alerts[0]?.body).toContain('Valid until about 08:57:04 (Madrid time).');
   });
 
   it('forgets the loss reason once the bot is linked', async () => {

@@ -207,7 +207,7 @@ immediate and later ones wait 5, 10, 20 and 40 minutes, then once an hour; after
 `rate-overlimit` the bot stops asking for an hour. In between, the alert carries the QR code and
 says when the next code is due.
 A code stops working when its connection closes, so the alert is rewritten at that moment to say
-it expired. Times in the alert are Prague time.
+it expired. Times in the alert are Madrid time.
 
 > **Security:** a QR code or pairing code grants full control of the linked WhatsApp account.
 > Point alerts at a private Telegram chat you control, and keep `.env` out of
