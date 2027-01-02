@@ -586,6 +586,26 @@ describe('ConnectionManager', () => {
       expect(h.resolved).toHaveLength(0);
     });
 
+    it('marks the code as expired when its socket closes, but not on a restart', async () => {
+      for (const [status, expected] of [
+        [DisconnectReason.connectionLost, true],
+        [DisconnectReason.restartRequired, false],
+      ] as const) {
+        const h = createHarness({ phoneNumber: '34600111222' });
+        await h.manager.start();
+        await emitQr(h, h.sockets[0]!, 'qr-1');
+
+        h.sockets[0]!.ev.emit('connection.update', {
+          connection: 'close',
+          lastDisconnect: { error: wsError(status) },
+        });
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(h.alerts.some(a => a.body.startsWith('The pairing code has expired'))).toBe(expected);
+        await h.manager.stop();
+      }
+    });
+
     it('requests the pairing code only once per pairing window', async () => {
       const h = createHarness({ phoneNumber: '34600111222' });
       await h.manager.start();

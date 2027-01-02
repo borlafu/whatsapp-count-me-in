@@ -196,6 +196,9 @@ export class ConnectionManager {
     }
     if (kind === 'suspect') this.suspectAttempt += 1;
 
+    // A restart is what follows a successful pairing, so the code was used, not lost.
+    if (kind !== 'restart') await this.pairing.expireCode();
+
     await this.alertIfDownTooLong();
 
     // WhatsApp asking for a restart is normal, but it can also get stuck asking
