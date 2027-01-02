@@ -24,6 +24,9 @@ const CODE_BACKOFF_MAX_MS = 60 * 60_000;
 /** How long to stop asking after WhatsApp answers rate-overlimit. */
 const RATE_LIMIT_PAUSE_MS = 60 * 60_000;
 const RATE_LIMIT_STATUS = 429;
+/** The operator's time zone, used for every time shown in the alert. */
+const OPERATOR_TIMEZONE = 'Europe/Madrid';
+const OPERATOR_TIMEZONE_LABEL = 'Madrid time';
 
 /** Why a pairing window ended; decides the closing text of the pushed alert. */
 export type PairingOutcome = 'linked' | 'superseded';
@@ -69,6 +72,8 @@ export class Pairing {
   private isCodePaused = false;
   /** A code the operator has not been shown yet; bypasses the push throttle. */
   private hasUnpushedCode = false;
+  /** A code died with its socket and no newer one has replaced it. */
+  private hasExpiredCode = false;
   /** When the current socket's code and QR stop working; set on its first QR. */
   private socketExpiresAt: number | null = null;
   /** Why the session was lost, shown to the operator in the re-link alert. */
@@ -93,6 +98,7 @@ export class Pairing {
     this.windowId += 1;
     this.lossReason = lossReason ?? null;
     this.beginSocketWindow();
+    this.hasExpiredCode = false;
     if (outcome === 'linked') {
       this.codesRequested = 0;
       this.nextCodeAt = null;
@@ -115,8 +121,25 @@ export class Pairing {
    */
   beginSocketWindow(): void {
     this.pairingCode = null;
+    this.hasUnpushedCode = false;
     this.hasConsideredCode = false;
     this.socketExpiresAt = null;
+  }
+
+  /**
+   * Called when a socket closes before linking: its code died with it, so the
+   * pushed alert is rewritten straight away instead of at the next QR push.
+   */
+  async expireCode(): Promise<void> {
+    if (this.pairingCode === null || this.lastPushAt === null) return;
+    this.pairingCode = null;
+    this.hasUnpushedCode = false;
+    this.hasExpiredCode = true;
+    await this.notifier.send({
+      subject: ALERT_SUBJECT,
+      body: this.buildExpiredBody(),
+      replaceKey: this.replaceKey(),
+    });
   }
 
   async handleQr(qr: string, sock: WASocket): Promise<void> {
@@ -183,6 +206,7 @@ export class Pairing {
         ];
 
     return [
+      ...(this.hasExpiredCode && !this.pairingCode ? ['The previous pairing code has expired.', ''] : []),
       ...this.lossLines(),
       'The bot needs to be linked to your WhatsApp account again.',
       '',
@@ -192,22 +216,31 @@ export class Pairing {
     ].join('\n');
   }
 
+  private buildExpiredBody(): string {
+    return [
+      'The pairing code has expired, and so has the QR code above.',
+      ...this.nextCodeLines(),
+      '',
+      'This alert is refreshed with a new QR code when the bot reconnects.',
+    ].join('\n');
+  }
+
   private lossLines(): string[] {
     return this.lossReason ? [`The WhatsApp session was lost: ${this.lossReason}`, ''] : [];
   }
 
   private validityLine(): string {
     if (this.socketExpiresAt === null) return '';
-    return `Valid until about ${formatServerTime(this.socketExpiresAt)} (server time).\n`;
+    return `Valid until about ${formatOperatorTime(this.socketExpiresAt)} (${OPERATOR_TIMEZONE_LABEL}).\n`;
   }
 
   /** Tells the operator when a code is coming, if this socket has none. */
   private nextCodeLines(): string[] {
     if (!this.phoneNumber || this.nextCodeAt === null) return [];
-    const at = formatServerTime(this.nextCodeAt);
+    const at = `${formatOperatorTime(this.nextCodeAt)} (${OPERATOR_TIMEZONE_LABEL})`;
     return this.isCodePaused
-      ? ['', `WhatsApp is limiting pairing codes. Next try: about ${at} (server time).`]
-      : ['', `Next pairing code: about ${at} (server time).`];
+      ? ['', `WhatsApp is limiting pairing codes. Next try: about ${at}.`]
+      : ['', `Next pairing code: about ${at}.`];
   }
 
   private async requestPairingCodeOnce(sock: WASocket, windowId: number): Promise<void> {
@@ -224,6 +257,7 @@ export class Pairing {
       const code = await sock.requestPairingCode(this.phoneNumber);
       if (windowId !== this.windowId) return;
       this.pairingCode = code;
+      this.hasExpiredCode = false;
       this.hasUnpushedCode = true;
       console.log('Pairing code requested; delivered via alert channels.');
     } catch (err) {
@@ -254,8 +288,8 @@ export class Pairing {
   }
 }
 
-function formatServerTime(ms: number): string {
-  return new Date(ms).toLocaleTimeString('en-GB');
+function formatOperatorTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString('en-GB', { timeZone: OPERATOR_TIMEZONE });
 }
 
 /** Baileys rejects with a Boom whose `data` is the IQ error code, e.g. `rate-overlimit` (429). */

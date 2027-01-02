@@ -142,7 +142,7 @@ describe('Pairing', () => {
     });
 
     it('sends the QR alone with the time of the next code while waiting', async () => {
-      let clock = new Date('2026-12-17T08:00:00').getTime();
+      let clock = new Date('2026-12-17T08:00:00+01:00').getTime();
       const start = clock;
       const pairing = new Pairing(notifier, '34600111222', () => clock);
 
@@ -154,11 +154,11 @@ describe('Pairing', () => {
       expect(body).not.toContain('Pairing code:');
       expect(body).toContain('scan the attached QR code');
       expect(alerts.at(-1)?.copyText).toBeUndefined();
-      expect(body).toContain('Next pairing code: about 08:05:00 (server time).');
+      expect(body).toContain('Next pairing code: about 08:05:00 (Madrid time).');
     });
 
     it('pauses codes for an hour after rate-overlimit, even across a credential reset', async () => {
-      let clock = new Date('2026-12-17T08:00:00').getTime();
+      let clock = new Date('2026-12-17T08:00:00+01:00').getTime();
       const start = clock;
       const pairing = new Pairing(notifier, '34600111222', () => clock);
       const at = (ms: number) => socketAt(pairing, v => { clock = v; }, start + ms);
@@ -168,7 +168,7 @@ describe('Pairing', () => {
       await pairing.reset('superseded');
       expect(await at(10 * MINUTE)).toBe(1);
       expect(alerts.at(-1)?.body).toContain(
-        'WhatsApp is limiting pairing codes. Next try: about 09:00:00 (server time).',
+        'WhatsApp is limiting pairing codes. Next try: about 09:00:00 (Madrid time).',
       );
       expect(await at(60 * MINUTE)).toBe(2);
     });
@@ -262,6 +262,52 @@ describe('Pairing', () => {
     expect(alerts[0]?.copyText).toBe('ABCD1234');
   });
 
+  describe('expired code', () => {
+    const start = new Date('2026-12-17T08:00:00+01:00').getTime();
+
+    it('rewrites the alert when the socket that issued the code closes', async () => {
+      const pairing = new Pairing(notifier, '34600111222', () => start);
+      await pairing.handleQr('2@abc', sock);
+
+      await pairing.expireCode();
+
+      const expired = alerts[1]!;
+      expect(expired.replaceKey).toBe(alerts[0]!.replaceKey);
+      expect(expired.body).toContain('The pairing code has expired');
+      expect(expired.body).toContain('Next pairing code: about 08:05:00 (Madrid time).');
+      expect(expired.body).not.toContain('ABCD1234');
+      expect(expired.copyText).toBeUndefined();
+      expect(expired.attachment).toBeUndefined();
+    });
+
+    it('keeps saying so on later pushes until a new code arrives', async () => {
+      let clock = start;
+      const pairing = new Pairing(notifier, '34600111222', () => clock);
+      await pairing.handleQr('2@abc', sock);
+      await pairing.expireCode();
+
+      clock += 2 * MINUTE;
+      pairing.beginSocketWindow();
+      await pairing.handleQr('2@def', sock);
+      expect(alerts.at(-1)?.body).toContain('The previous pairing code has expired.');
+
+      clock += 5 * MINUTE;
+      pairing.beginSocketWindow();
+      await pairing.handleQr('2@ghi', sock);
+      expect(alerts.at(-1)?.body).toContain('Pairing code: ABCD1234');
+      expect(alerts.at(-1)?.body).not.toContain('previous pairing code has expired');
+    });
+
+    it('sends nothing when there was no code', async () => {
+      const pairing = new Pairing(notifier, undefined);
+      await pairing.handleQr('2@abc', sock);
+
+      await pairing.expireCode();
+
+      expect(alerts).toHaveLength(1);
+    });
+  });
+
   describe('terminal QR', () => {
     const TERMINAL_QR_HEADER = 'Scan this QR code with your WhatsApp app:';
 
@@ -345,14 +391,14 @@ describe('Pairing', () => {
   });
 
   it('states why the session was lost and until when the code is valid', async () => {
-    const clock = new Date('2026-11-08T08:54:24').getTime();
+    const clock = new Date('2026-11-08T08:54:24+01:00').getTime();
     const pairing = new Pairing(notifier, '34600111222', () => clock);
 
     await pairing.reset('superseded', 'Connection Failure (status 401)');
     await pairing.handleQr('2@abc', sock);
 
     expect(alerts[0]?.body).toContain('The WhatsApp session was lost: Connection Failure (status 401)');
-    expect(alerts[0]?.body).toContain('Valid until about 08:57:04 (server time).');
+    expect(alerts[0]?.body).toContain('Valid until about 08:57:04 (Madrid time).');
   });
 
   it('forgets the loss reason once the bot is linked', async () => {
